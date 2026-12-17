@@ -27,7 +27,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const d = parsed.data;
     if (id === user.id) {
       const pierdeAdmin = d.permissions && !d.permissions.includes("ADMINISTRAR_USUARIOS");
-      const cambiaRol = d.role && d.role !== "GERENTE";
+      const cambiaRol = d.role && d.role !== "GERENTE" && d.role !== "ADMINISTRADOR";
       if (d.active === false || pierdeAdmin || cambiaRol) {
         throw new HttpError(409, "No podés desactivarte ni quitarte la administración de usuarios a vos mismo");
       }

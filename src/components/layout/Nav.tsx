@@ -8,6 +8,7 @@ const ROLE_LABEL: Record<Role, string> = {
   MANTENIMIENTO: "Mantenimiento",
   GERENTE: "Gerente",
   TESORERIA: "Tesorería",
+  ADMINISTRADOR: "Administrador del sistema",
 };
 
 export function Nav({ user }: { user: { name: string; role: Role } & HasPermissions }) {

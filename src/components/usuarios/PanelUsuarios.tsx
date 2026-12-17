@@ -20,6 +20,7 @@ const ROLES: { value: Role; label: string }[] = [
   { value: "MANTENIMIENTO", label: "Mantenimiento" },
   { value: "GERENTE", label: "Gerente" },
   { value: "TESORERIA", label: "Tesorería" },
+  { value: "ADMINISTRADOR", label: "Administrador del sistema" },
 ];
 const roleLabel = (r: Role) => ROLES.find((x) => x.value === r)?.label ?? r;
 
