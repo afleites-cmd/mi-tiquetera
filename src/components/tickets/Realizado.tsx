@@ -20,12 +20,13 @@ export function Realizado({
   const [busy, setBusy] = useState(false);
   const [eta, setEta] = useState(estimatedEndDate ? estimatedEndDate.slice(0, 10) : "");
   const [editEta, setEditEta] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function patch(body: Record<string, unknown>) {
     setBusy(true);
     try {
       const res = await fetch(`/api/tickets/${ticketId}/completion`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) window.alert((await res.json().catch(() => ({}))).error ?? "No se pudo guardar.");
+      if (!res.ok) setError((await res.json().catch(() => ({}))).error ?? "No se pudo guardar."); else setError(null);
       router.refresh();
     } finally { setBusy(false); setEditEta(false); }
   }
@@ -39,6 +40,7 @@ export function Realizado({
           Trabajo pendiente{estimatedEndDate && <> · estimado para <strong>{fmtDateOnly(estimatedEndDate)}</strong></>}
         </span>
       )}
+      {error && <span className="w-full text-xs text-red-700">{error}</span>}
       {canEdit && (
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {!completedAt && (editEta ? (

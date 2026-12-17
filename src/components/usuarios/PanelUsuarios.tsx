@@ -36,6 +36,7 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
   const [provisoria, setProvisoria] = useState<{ email: string; name: string; provisoria: string } | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [permsOpen, setPermsOpen] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{ id: string; kind: "reset" | "role"; role?: Role } | null>(null);
 
   async function call(path: string, init: RequestInit) {
     const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json" } });
@@ -69,11 +70,9 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
     await patch(u.id, { permissions });
   }
 
-  async function changeRole(u: UsuarioRow, role: Role) {
-    const ok = window.confirm(
-      `Cambiar el rol a ${roleLabel(role)} reemplaza los permisos del usuario por los de ese rol. ¿Continuar?`,
-    );
-    if (ok) await patch(u.id, { role });
+  function changeRole(u: UsuarioRow, role: Role) {
+    if (role === u.role) return;
+    setConfirming({ id: u.id, kind: "role", role });
   }
 
   async function saveName() {
@@ -85,7 +84,6 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
   }
 
   async function reset(u: UsuarioRow) {
-    if (!window.confirm(`¿Generar una contraseña nueva para ${u.name}? La actual dejará de funcionar.`)) return;
     setError(null);
     setBusy(u.id);
     try { setProvisoria(await call(`/api/users/${u.id}/reset-password`, { method: "POST" })); router.refresh(); }
@@ -186,7 +184,7 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
                       <button onClick={() => setPermsOpen(permsOpen === u.id ? null : u.id)} className={`rounded-lg border px-3 py-1 text-xs hover:bg-gray-50 ${permsOpen === u.id ? "bg-gray-100" : ""}`}>
                         Permisos ({u.permissions.length}/{PERMISSIONS.length})
                       </button>
-                      <button onClick={() => reset(u)} disabled={busy === u.id} className="rounded-lg border px-3 py-1 text-xs hover:bg-gray-50 disabled:opacity-50">Nueva contraseña</button>
+                      <button onClick={() => setConfirming({ id: u.id, kind: "reset" })} disabled={busy === u.id} className="rounded-lg border px-3 py-1 text-xs hover:bg-gray-50 disabled:opacity-50">Nueva contraseña</button>
                       {!me && (
                         <button onClick={() => patch(u.id, { active: !u.active })} disabled={busy === u.id} className={`rounded-lg px-3 py-1 text-xs disabled:opacity-50 ${u.active ? "border border-red-300 text-red-700 hover:bg-red-50" : "bg-emerald-600 text-white hover:bg-emerald-700"}`}>
                           {u.active ? "Desactivar" : "Reactivar"}
@@ -195,6 +193,27 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
                     </div>
                   </td>
                 </tr>
+                {confirming?.id === u.id && (
+                  <tr className="bg-amber-50">
+                    <td colSpan={5} className="px-4 py-2">
+                      <div className="flex flex-wrap items-center gap-2 text-sm text-amber-900">
+                        <span>
+                          {confirming.kind === "reset"
+                            ? `¿Generar una contraseña nueva para ${u.name}? La actual dejará de funcionar.`
+                            : `Cambiar el rol a ${roleLabel(confirming.role!)} reemplaza los permisos de ${u.name} por los de ese rol. ¿Continuar?`}
+                        </span>
+                        <button
+                          onClick={async () => { const c = confirming; setConfirming(null); if (c.kind === "reset") await reset(u); else await patch(u.id, { role: c.role }); }}
+                          disabled={busy === u.id}
+                          className="rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          Sí, continuar
+                        </button>
+                        <button onClick={() => setConfirming(null)} className="rounded-md border bg-white px-3 py-1 text-xs">Cancelar</button>
+                      </div>
+                    </td>
+                  </tr>
+                )}
                 {permsOpen === u.id && (
                   <tr className="bg-gray-50">
                     <td colSpan={5} className="px-4 pb-4 pt-2">

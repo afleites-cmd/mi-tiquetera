@@ -58,14 +58,11 @@ export function PanelPresupuestos({ ticketId, ticketStatus, canReview: mayReview
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null);
   const coverage = quoteCoverage(quotes);
 
-  async function review(quoteId: string, decision: "APROBADO" | "RECHAZADO") {
-    let reason: string | undefined;
-    if (decision === "RECHAZADO") {
-      reason = window.prompt("Motivo del rechazo:")?.trim();
-      if (!reason) return;
-    }
+  async function review(quoteId: string, decision: "APROBADO" | "RECHAZADO", reason?: string) {
+    if (decision === "RECHAZADO" && !reason?.trim()) return setError("Indicá el motivo del rechazo.");
     setError(null);
     setBusyId(quoteId);
     try {
@@ -75,6 +72,7 @@ export function PanelPresupuestos({ ticketId, ticketStatus, canReview: mayReview
         body: JSON.stringify({ decision, reason }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "No se pudo revisar.");
+      setRejecting(null);
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -157,7 +155,21 @@ export function PanelPresupuestos({ ticketId, ticketStatus, canReview: mayReview
               {canReview && q.status === "PENDIENTE" && (
                 <div className="flex gap-2">
                   <button onClick={() => review(q.id, "APROBADO")} disabled={busyId === q.id} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Aprobar</button>
-                  <button onClick={() => review(q.id, "RECHAZADO")} disabled={busyId === q.id} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Rechazar</button>
+                  <button onClick={() => setRejecting({ id: q.id, reason: "" })} disabled={busyId === q.id} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Rechazar</button>
+                </div>
+              )}
+              {rejecting?.id === q.id && (
+                <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs">
+                  <input
+                    autoFocus
+                    value={rejecting.reason}
+                    onChange={(e) => setRejecting({ id: q.id, reason: e.target.value })}
+                    onKeyDown={(e) => { if (e.key === "Enter") review(q.id, "RECHAZADO", rejecting.reason); if (e.key === "Escape") setRejecting(null); }}
+                    placeholder="Motivo del rechazo"
+                    className="min-w-[14rem] flex-1 rounded-md border border-gray-300 px-2 py-1"
+                  />
+                  <button onClick={() => review(q.id, "RECHAZADO", rejecting.reason)} disabled={busyId === q.id} className="rounded-md bg-red-600 px-3 py-1 font-semibold text-white disabled:opacity-50">Confirmar rechazo</button>
+                  <button onClick={() => setRejecting(null)} className="rounded-md border bg-white px-3 py-1">Cancelar</button>
                 </div>
               )}
               {q.canDelete && (
