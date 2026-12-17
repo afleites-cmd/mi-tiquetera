@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Priority } from "@/generated/prisma/enums";
+import type { Priority, Rubro } from "@/generated/prisma/enums";
+import { RUBROS, RUBRO_KEYS } from "@/lib/workflow";
 import { SemaforoSelector } from "./Semaforo";
 import { uploadFile } from "@/lib/upload-client";
 import { AdjuntoInput } from "@/components/ui/AdjuntoInput";
@@ -14,6 +15,8 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
   const [specificPlace, setSpecificPlace] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("VERDE");
+  const [rubro, setRubro] = useState<Rubro>("OTRO");
+  const [estimatedEndDate, setEstimatedEndDate] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +30,7 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
       const res = await fetch("/api/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locationId, floor, specificPlace, description, priority, photoUrl }),
+        body: JSON.stringify({ locationId, floor, specificPlace, description, priority, rubro, estimatedEndDate: estimatedEndDate || undefined, photoUrl }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "No se pudo crear el ticket.");
       const t = await res.json();
@@ -71,6 +74,19 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
         <legend className={label}>Urgencia</legend>
         <SemaforoSelector value={priority} onChange={setPriority} />
       </fieldset>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <label className={label} htmlFor="rubro">Rubro</label>
+          <select id="rubro" value={rubro} onChange={(e) => setRubro(e.target.value as Rubro)} className={input}>
+            {RUBRO_KEYS.map((r) => <option key={r} value={r}>{RUBROS[r]}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={label} htmlFor="eta">Fecha estimada de finalización (opcional)</label>
+          <input id="eta" type="date" value={estimatedEndDate} onChange={(e) => setEstimatedEndDate(e.target.value)} className={input} />
+        </div>
+      </div>
 
       <AdjuntoInput label="Foto del problema (opcional)" value={photo} onChange={setPhoto} allowPdf={false} />
 

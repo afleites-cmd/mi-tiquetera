@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { PRIORITIES } from "@/lib/workflow";
+import { PRIORITIES, RUBROS } from "@/lib/workflow";
+import { Realizado } from "@/components/tickets/Realizado";
 import { can, isAdmin } from "@/lib/permissions";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
 import { SemaforoBadge } from "@/components/tickets/Semaforo";
@@ -65,6 +66,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <SemaforoBadge priority={ticket.priority} size="lg" />
               <EstadoBadge status={ticket.status} />
+              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">{RUBROS[ticket.rubro]}</span>
             </div>
             <h1 className="text-xl font-bold">{ticket.location.name} · {ticket.floor} · {ticket.specificPlace}</h1>
             <p className="mt-1 text-sm text-gray-500">
@@ -91,6 +93,14 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           // eslint-disable-next-line @next/next/no-img-element
           <img src={ticket.photoUrl} alt="Foto del problema" className="mt-4 max-h-80 rounded-lg border" />
         )}
+        <div className="mt-4">
+          <Realizado
+            ticketId={ticket.id}
+            completedAt={ticket.completedAt?.toISOString() ?? null}
+            estimatedEndDate={ticket.estimatedEndDate?.toISOString() ?? null}
+            canEdit={admin || can(user, "CARGAR_PRESUPUESTOS")}
+          />
+        </div>
       </section>
 
       {/* Presupuestos */}

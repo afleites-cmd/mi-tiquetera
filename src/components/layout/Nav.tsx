@@ -14,6 +14,7 @@ export function Nav({ user }: { user: { name: string; role: Role } & HasPermissi
   const links = [
     { href: "/tickets", label: "Tickets" },
     ...(can(user, "CREAR_TICKETS") ? [{ href: "/tickets/nuevo", label: "+ Nuevo ticket" }] : []),
+    ...(can(user, "VER_TODOS_LOS_TICKETS") ? [{ href: "/resumen", label: "Resumen" }] : []),
     ...(can(user, "VER_TESORERIA") ? [{ href: "/dashboard/tesoreria", label: "Tesorería" }] : []),
     ...(can(user, "ADMINISTRAR_USUARIOS") ? [{ href: "/usuarios", label: "Usuarios" }] : []),
   ];

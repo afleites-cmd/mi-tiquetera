@@ -1,7 +1,7 @@
 // POST /api/tickets — alta de ticket (cualquier usuario puede reportar).
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { Priority } from "@/generated/prisma/client";
+import { Priority, Rubro } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError, assertCan } from "@/lib/tickets";
@@ -12,6 +12,8 @@ const schema = z.object({
   specificPlace: z.string().trim().min(1).max(100),
   description: z.string().trim().min(5).max(2000),
   priority: z.nativeEnum(Priority).default("VERDE"),
+  rubro: z.nativeEnum(Rubro).default("OTRO"),
+  estimatedEndDate: z.coerce.date().optional(),
   photoUrl: z.string().optional(),
 });
 

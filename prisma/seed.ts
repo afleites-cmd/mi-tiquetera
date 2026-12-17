@@ -10,7 +10,7 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
-const SEDES = ["Sede Central", "Sucursal Norte", "Sucursal Sur"];
+const SEDES = ["San Miguel", "Rivadavia", "Travi", "Lazaristas", "CET", "Ameghino"];
 
 const USERS: { email: string; name: string; role: Role }[] = [
   { email: "solicitante@demo.com", name: "Solicitante", role: "SOLICITANTE" },

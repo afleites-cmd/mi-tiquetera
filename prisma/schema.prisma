@@ -45,6 +45,19 @@ enum PaymentCondition {
   DIAS_60
 }
 
+/// Rubro de la refacción (para agrupar y para el resumen por sede).
+enum Rubro {
+  OBRA
+  TECHOS
+  CLIMATIZACION
+  ELECTRICIDAD
+  PLOMERIA
+  PINTURA
+  CERRAJERIA
+  INSUMOS
+  OTRO
+}
+
 /// Semáforo de urgencia del ticket.
 ///   VERDE    : puede esperar, se programa.
 ///   AMARILLO : afecta la operación, atender en pocos días.
@@ -120,6 +133,11 @@ model Ticket {
   priority      Priority     @default(VERDE)
   /// Si Mantenimiento cambia la prioridad, queda registrado por qué.
   priorityNote  String?
+  rubro         Rubro        @default(OTRO)
+  /// Fecha estimada de finalización (la carga Mantenimiento).
+  estimatedEndDate DateTime? @db.Date
+  /// Fecha real en que el trabajo quedó hecho ("¿Realizado?" de la planilla). Independiente del pago.
+  completedAt   DateTime?
   createdById   String
   createdBy     User         @relation("CreatedBy", fields: [createdById], references: [id])
   createdAt     DateTime     @default(now())

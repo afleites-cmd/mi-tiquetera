@@ -1,8 +1,11 @@
 -- Sedes
 INSERT INTO "Location" ("id","name") VALUES
-  (gen_random_uuid()::text, 'Sede Central'),
-  (gen_random_uuid()::text, 'Sucursal Norte'),
-  (gen_random_uuid()::text, 'Sucursal Sur');
+  (gen_random_uuid()::text, 'San Miguel'),
+  (gen_random_uuid()::text, 'Rivadavia'),
+  (gen_random_uuid()::text, 'Travi'),
+  (gen_random_uuid()::text, 'Lazaristas'),
+  (gen_random_uuid()::text, 'CET'),
+  (gen_random_uuid()::text, 'Ameghino');
 
 -- Usuarios de prueba (contraseña: 1234)
 INSERT INTO "User" ("id","email","name","passwordHash","role","permissions") VALUES

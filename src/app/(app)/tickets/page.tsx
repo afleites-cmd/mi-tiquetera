@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { TicketStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { byPriorityThenAge } from "@/lib/workflow";
+import { byPriorityThenAge, RUBROS } from "@/lib/workflow";
 import { can } from "@/lib/permissions";
 import { SemaforoBadge } from "@/components/tickets/Semaforo";
 import { EstadoBadge } from "@/components/tickets/EstadoBadge";
@@ -93,7 +93,10 @@ export default async function TicketsPage({
                     <span className="sm:hidden">{t.location.name} · {t.specificPlace} · </span>por {t.createdBy.name}
                   </div>
                 </td>
-                <td className="p-3"><EstadoBadge status={t.status} /></td>
+                <td className="p-3">
+                  <EstadoBadge status={t.status} />
+                  <div className="mt-1 text-xs text-gray-500">{RUBROS[t.rubro]}{t.completedAt && <span className="text-emerald-700"> · ✓ realizado</span>}</div>
+                </td>
                 <td className="hidden p-3 text-gray-500 md:table-cell">{fmtDate(t.createdAt)}</td>
               </tr>
             ))}

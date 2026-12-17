@@ -2,7 +2,24 @@
 // Única fuente de verdad para: transiciones permitidas por permiso, condiciones de pago,
 // cálculo de vencimientos y umbral de alerta de Tesorería. La usan el backend y el frontend.
 
-import { PaymentCondition, Permission, Priority, QuoteStatus, TicketStatus } from "@/generated/prisma/enums";
+import { PaymentCondition, Permission, Priority, QuoteStatus, Rubro, TicketStatus } from "@/generated/prisma/enums";
+
+// ---------------------------------------------------------------------------
+// Rubros
+// ---------------------------------------------------------------------------
+
+export const RUBROS: Record<Rubro, string> = {
+  OBRA: "Obra",
+  TECHOS: "Techos",
+  CLIMATIZACION: "Climatización",
+  ELECTRICIDAD: "Electricidad",
+  PLOMERIA: "Plomería",
+  PINTURA: "Pintura",
+  CERRAJERIA: "Cerrajería",
+  INSUMOS: "Insumos",
+  OTRO: "Otro",
+};
+export const RUBRO_KEYS = Object.keys(RUBROS) as Rubro[];
 
 // ---------------------------------------------------------------------------
 // Semáforo de urgencia

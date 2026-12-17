@@ -58,6 +58,19 @@ Usuarios de prueba (contraseña `1234`):
 > Cambiá esas contraseñas antes de usarlo con datos reales: cada usuario puede
 > hacerlo desde **Mi cuenta** (clic en su nombre, arriba a la derecha).
 
+## Resumen por sede
+
+Menú **Resumen**: la misma tabla que la planilla "Refacciones por sede" (cargadas,
+realizadas, pendientes, monto aprobado, pagado, saldo) por mes, calculada sola, con
+el detalle de cada refacción y botón **Exportar Excel** (hojas Resumen y Detalle).
+"Realizadas" es el trabajo marcado como hecho desde el ticket (botón **Marcar como
+realizado**), independiente del pago. Cada ticket tiene **rubro** (Obra, Techos,
+Climatización, Electricidad…) y **fecha estimada de finalización**.
+
+La carga inicial de la planilla (diciembre 2026, 12 refacciones) está en
+`prisma/migrations/20261217110000_carga_inicial_planilla/` y se aplica sola en el
+primer deploy; `scripts/importar-planilla.py` la regenera desde el .xlsx.
+
 ## Cuentas de usuario
 
 No hay registro público: el **Gerente** administra los usuarios desde el menú
