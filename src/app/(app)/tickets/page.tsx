@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { TicketStatus } from "@/generated/prisma/client";
+import type { Prisma, TicketStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { byPriorityThenAge, RUBROS } from "@/lib/workflow";
@@ -22,18 +22,29 @@ const DEFAULT_FILTER: Record<string, TicketStatus[] | null> = {
 export default async function TicketsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ todos?: string; denied?: string }>;
+  searchParams: Promise<{ vista?: string; todos?: string; denied?: string }>;
 }) {
   const user = await requireUser();
-  const { todos, denied } = await searchParams;
-
+  const sp = await searchParams;
+  const { denied } = sp;
   const veTodos = can(user, "VER_TODOS_LOS_TICKETS");
-  const statuses = todos || !veTodos ? null : DEFAULT_FILTER[user.role];
+
+  // Pestañas por etapa
+  const VISTAS: { key: string; label: string; where: Prisma.TicketWhereInput }[] = [
+    { key: "mias", label: veTodos ? "Para mí" : "Mis tickets", where: veTodos && DEFAULT_FILTER[user.role] ? { status: { in: DEFAULT_FILTER[user.role]! } } : {} },
+    { key: "presupuesto", label: "Presupuesto", where: { status: { in: ["EN_PRESUPUESTACION", "PENDIENTE_APROBACION", "RECHAZADO"] } } },
+    { key: "obra", label: "Obra", where: { status: { in: ["AUTORIZADO", "PENDIENTE_PAGO"] }, completedAt: null } },
+    { key: "realizado", label: "Realizado", where: { completedAt: { not: null } } },
+    { key: "todos", label: "Todos", where: {} },
+  ];
+  const vistaKey = sp.vista ?? (sp.todos ? "todos" : "mias");
+  const vista = VISTAS.find((v) => v.key === vistaKey) ?? VISTAS[0];
+
   const tickets = (
     await prisma.ticket.findMany({
       where: {
         ...(veTodos ? {} : { createdById: user.id }),
-        ...(statuses ? { status: { in: statuses } } : {}),
+        ...vista.where,
       },
       include: { location: true, createdBy: { select: { name: true } } },
       orderBy: { createdAt: "desc" },
@@ -54,15 +65,16 @@ export default async function TicketsPage({
             </Link>
           )}
         </div>
-        <div className="flex gap-2 text-sm">
-          <Link href="/tickets" className={`rounded-lg px-3 py-1.5 ${!todos ? "bg-blue-600 text-white" : "border bg-white"}`}>
-            {veTodos ? "Para mí" : "Mis tickets"}
-          </Link>
-          {veTodos && (
-            <Link href="/tickets?todos=1" className={`rounded-lg px-3 py-1.5 ${todos ? "bg-blue-600 text-white" : "border bg-white"}`}>
-              Todos
+        <div className="-mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 pb-1 text-sm sm:mx-0 sm:w-auto sm:px-0 sm:pb-0">
+          {VISTAS.map((v) => (
+            <Link
+              key={v.key}
+              href={v.key === "mias" ? "/tickets" : `/tickets?vista=${v.key}`}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 ${vista.key === v.key ? "bg-blue-600 text-white" : "border bg-white hover:bg-gray-50"}`}
+            >
+              {v.label}
             </Link>
-          )}
+          ))}
         </div>
       </div>
 
