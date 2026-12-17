@@ -15,6 +15,7 @@ import { CambiarUrgencia } from "@/components/tickets/CambiarUrgencia";
 import { PanelPresupuestos } from "@/components/presupuestos/PanelPresupuestos";
 import FormularioPresupuesto from "@/components/presupuestos/FormularioPresupuesto";
 import { SeccionFacturas } from "@/components/facturas/SeccionFacturas";
+import { SeccionAdelantos } from "@/components/adelantos/SeccionAdelantos";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     include: {
       location: true,
       createdBy: { select: { name: true } },
-      quotes: { orderBy: { createdAt: "asc" }, include: { invoice: { include: { payments: { orderBy: { paymentDate: "asc" } } } } } },
+      quotes: { orderBy: { createdAt: "asc" }, include: { advances: { orderBy: { paymentDate: "asc" } }, invoice: { include: { payments: { orderBy: { paymentDate: "asc" } } } } } },
       history: { orderBy: { createdAt: "asc" }, include: { user: { select: { name: true } } } },
       items: { orderBy: { order: "asc" } },
     },
@@ -53,11 +54,14 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     .filter((q) => q.status === "APROBADO")
     .map((q) => ({
       id: q.id, supplier: q.supplier, amount: q.amount.toNumber(), coversLabor: q.coversLabor, coversMaterials: q.coversMaterials,
+      noInvoice: q.noInvoice, advancesAmount: q.advances.reduce((s, a) => s + a.amount.toNumber(), 0),
+      canToggleNoInvoice: admin || can(user, "CARGAR_FACTURAS") || can(user, "REGISTRAR_PAGOS"),
       invoice: q.invoice
         ? {
             id: q.invoice.id, invoiceNumber: q.invoice.invoiceNumber, amount: q.invoice.amount.toNumber(), dueDate: q.invoice.dueDate.toISOString(), fileUrl: q.invoice.fileUrl,
             createdAt: q.invoice.createdAt.toISOString(),
-            paidAmount: q.invoice.payments.reduce((s, p) => s + p.amountPaid.toNumber(), 0),
+            paidAmount: q.invoice.payments.reduce((s, p) => s + p.amountPaid.toNumber(), 0) + q.advances.reduce((s, a) => s + a.amount.toNumber(), 0),
+            advancesAmount: q.advances.reduce((s, a) => s + a.amount.toNumber(), 0),
             payments: q.invoice.payments.map((p) => ({ id: p.id, amountPaid: p.amountPaid.toNumber(), paymentDate: p.paymentDate.toISOString(), receiptUrl: p.receiptUrl, reference: p.reference })),
             canDelete: q.invoice.payments.length === 0 && (admin || q.invoice.uploadedById === user.id),
             canVoidPayment: admin || can(user, "REGISTRAR_PAGOS"),
@@ -115,7 +119,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           />
           {ticket.type === "OBRA" && (
 
-            <EtapasObra ticketId={ticket.id} items={ticket.items.map((i) => ({ id: i.id, title: i.title, doneAt: i.doneAt?.toISOString() ?? null }))} progress={ticket.progress} canEdit={admin || can(user, "CARGAR_PRESUPUESTOS") || (ticket.createdById === user.id && ticket.status === "NUEVO")} />
+            <EtapasObra ticketId={ticket.id} items={ticket.items.map((i) => ({ id: i.id, title: i.title, weight: i.weight, doneAt: i.doneAt?.toISOString() ?? null }))} progress={ticket.progress} canEdit={admin || can(user, "CARGAR_PRESUPUESTOS") || (ticket.createdById === user.id && ticket.status === "NUEVO")} />
 
           )}
         </div>
@@ -131,9 +135,19 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       />
       {canLoadQuote && <FormularioPresupuesto ticketId={ticket.id} />}
 
-      {/* Facturas (desde AUTORIZADO en adelante) */}
+      {/* Adelantos y facturas (desde AUTORIZADO en adelante) */}
       {["AUTORIZADO", "PENDIENTE_PAGO", "FINALIZADO"].includes(ticket.status) && (
-        <SeccionFacturas quotes={approvedQuotes} canInvoice={can(user, "CARGAR_FACTURAS")} />
+        <>
+          <SeccionAdelantos
+            canPay={admin || can(user, "REGISTRAR_PAGOS")}
+            quotes={ticket.quotes.filter((q) => q.status === "APROBADO").map((q) => ({
+              id: q.id, supplier: q.supplier, amount: q.amount.toNumber(), invoiceAmount: q.invoice?.amount.toNumber() ?? null, noInvoice: q.noInvoice,
+              pagosFactura: q.invoice?.payments.reduce((s, p) => s + p.amountPaid.toNumber(), 0) ?? 0,
+              advances: q.advances.map((a) => ({ id: a.id, kind: a.kind, amount: a.amount.toNumber(), percent: a.percent, weeklyAmount: a.weeklyAmount?.toNumber() ?? null, weeks: a.weeks, paymentDate: a.paymentDate.toISOString(), reference: a.reference, receiptUrl: a.receiptUrl })),
+            }))}
+          />
+          <SeccionFacturas quotes={approvedQuotes} canInvoice={can(user, "CARGAR_FACTURAS")} />
+        </>
       )}
 
       {/* Tiempos por etapa + Historial */}

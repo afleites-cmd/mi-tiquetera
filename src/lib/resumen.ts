@@ -55,7 +55,7 @@ export async function resumenPorSede(year: number, month: number): Promise<Resum
       where: { createdAt: { gte: desde, lt: hasta } },
       include: {
         location: true,
-        quotes: { include: { invoice: { include: { payments: true } } } },
+        quotes: { include: { advances: true, invoice: { include: { payments: true } } } },
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -69,7 +69,7 @@ export async function resumenPorSede(year: number, month: number): Promise<Resum
     const f = porSede.get(t.location.name) ?? porSede.set(t.location.name, { sede: t.location.name, cargadas: 0, obras: 0, realizadas: 0, pendientes: 0, aprobado: 0, pagado: 0, saldo: 0 }).get(t.location.name)!;
     const aprobadas = t.quotes.filter((q) => q.status === "APROBADO");
     const aprobado = aprobadas.reduce((s, q) => s + q.amount.toNumber(), 0);
-    const pagado = t.quotes.reduce((s, q) => s + (q.invoice?.payments.reduce((a, p) => a + p.amountPaid.toNumber(), 0) ?? 0), 0);
+    const pagado = t.quotes.reduce((s, q) => s + q.advances.reduce((a, x) => a + x.amount.toNumber(), 0) + (q.invoice?.payments.reduce((a, p) => a + p.amountPaid.toNumber(), 0) ?? 0), 0);
     f.cargadas++;
     if (t.type === "OBRA") f.obras++;
     if (t.completedAt) f.realizadas++; else f.pendientes++;

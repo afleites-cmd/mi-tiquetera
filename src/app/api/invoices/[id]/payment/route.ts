@@ -37,7 +37,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const payment = await prisma.$transaction(async (tx) => {
       const invoice = await tx.invoice.findUnique({
         where: { id: invoiceId },
-        include: { ticket: true, payments: true },
+        include: { ticket: true, payments: true, quote: { include: { advances: true } } },
       });
       if (!invoice) throw new HttpError(404, "Factura no encontrada");
       const { saldo, saldada } = saldoFactura(invoice);

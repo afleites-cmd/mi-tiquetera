@@ -4,6 +4,7 @@ import { useState } from "react";
 import FormularioCargaFactura from "./FormularioCargaFactura";
 import { fmtDate, diasEntre, fmtDias } from "@/lib/format";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
+import { useRouter } from "next/navigation";
 
 interface ApprovedQuote {
   id: string;
@@ -11,6 +12,9 @@ interface ApprovedQuote {
   amount: number;
   coversLabor: boolean;
   coversMaterials: boolean;
+  noInvoice: boolean;
+  advancesAmount: number;
+  canToggleNoInvoice: boolean;
   invoice: {
     id: string;
     invoiceNumber: string;
@@ -18,6 +22,7 @@ interface ApprovedQuote {
     dueDate: string;
     fileUrl: string;
     paidAmount: number;
+    advancesAmount: number;
     payments: { id: string; amountPaid: number; paymentDate: string; receiptUrl: string; reference: string | null }[];
     canDelete: boolean;
     canVoidPayment: boolean;
@@ -30,6 +35,16 @@ const ars = (n: number) => n.toLocaleString("es-AR", { style: "currency", curren
 /** Por cada presupuesto aprobado: su factura (o el botón para cargarla). */
 export function SeccionFacturas({ quotes, canInvoice }: { quotes: ApprovedQuote[]; canInvoice: boolean }) {
   const [loading, setLoading] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function toggleNoInvoice(q: ApprovedQuote) {
+    setBusy(q.id);
+    try {
+      await fetch(`/api/quotes/${q.id}/sin-factura`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noInvoice: !q.noInvoice }) });
+      router.refresh();
+    } finally { setBusy(null); }
+  }
 
   return (
     <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -64,7 +79,7 @@ export function SeccionFacturas({ quotes, canInvoice }: { quotes: ApprovedQuote[
                         {saldada ? (
                           <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Pagada</span>
                         ) : q.invoice.paidAmount > 0 ? (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Pago parcial · pagado {ars(q.invoice.paidAmount)} · resta {ars(saldo)}</span>
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Pago parcial · pagado {ars(q.invoice.paidAmount)}{q.invoice.advancesAmount > 0 && <> (incl. adelantos {ars(q.invoice.advancesAmount)})</>} · resta {ars(saldo)}</span>
                         ) : (
                           <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700">Pendiente de pago</span>
                         )}
@@ -75,12 +90,29 @@ export function SeccionFacturas({ quotes, canInvoice }: { quotes: ApprovedQuote[
                     <BotonEliminar url={`/api/invoices/${q.invoice.id}`} confirm={`¿Eliminar la factura ${q.invoice.invoiceNumber}?`} className="border-gray-300 text-gray-600 hover:bg-gray-50" />
                   )}
                 </div>
-              ) : canInvoice ? (
-                <button onClick={() => setLoading(loading === q.id ? null : q.id)} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
-                  {loading === q.id ? "Cerrar" : "Cargar factura"}
-                </button>
               ) : (
-                <span className="text-xs text-gray-400">Sin factura aún</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {q.noInvoice ? (
+                    <>
+                      <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">Se paga sin factura</span>
+                      <span className="text-xs text-gray-500">
+                        {q.advancesAmount >= q.amount - 0.005 ? "Pagado completo" : q.advancesAmount > 0 ? `pagado ${ars(q.advancesAmount)} · resta ${ars(q.amount - q.advancesAmount)}` : "los pagos se registran en “Adelantos / pagos a cuenta”"}
+                      </span>
+                      {q.canToggleNoInvoice && <button onClick={() => toggleNoInvoice(q)} disabled={busy === q.id} className="text-xs text-gray-500 underline disabled:opacity-50">tendrá factura</button>}
+                    </>
+                  ) : (
+                    <>
+                      {canInvoice && (
+                        <button onClick={() => setLoading(loading === q.id ? null : q.id)} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
+                          {loading === q.id ? "Cerrar" : "Cargar factura"}
+                        </button>
+                      )}
+                      {q.canToggleNoInvoice ? (
+                        <button onClick={() => toggleNoInvoice(q)} disabled={busy === q.id} className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">Se paga sin factura</button>
+                      ) : !canInvoice && <span className="text-xs text-gray-400">Sin factura aún</span>}
+                    </>
+                  )}
+                </div>
               )}
             </div>
             {q.invoice && q.invoice.payments.length > 0 && (

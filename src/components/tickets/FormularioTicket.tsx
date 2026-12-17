@@ -18,7 +18,8 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
   const [priority, setPriority] = useState<Priority>("VERDE");
   const [rubro, setRubro] = useState<Rubro>("OTRO");
   const [type, setType] = useState<TicketType>("MANTENIMIENTO");
-  const [etapas, setEtapas] = useState("");
+  const [etapas, setEtapas] = useState<{ title: string; weight: string }[]>([{ title: "", weight: "" }]);
+  const sumaPesos = etapas.reduce((s, e) => s + (Number(e.weight) || 0), 0);
   const [estimatedEndDate, setEstimatedEndDate] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           locationId, floor, specificPlace, description, priority, rubro, type, estimatedEndDate: estimatedEndDate || undefined, photoUrl,
-          etapas: type === "OBRA" ? etapas.split("\n").map((s) => s.trim()).filter(Boolean) : undefined,
+          etapas: type === "OBRA" ? etapas.filter((e) => e.title.trim()).map((e) => ({ title: e.title.trim(), weight: e.weight ? Number(e.weight) : null })) : undefined,
         }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "No se pudo crear el ticket.");
@@ -90,9 +91,25 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
 
       {type === "OBRA" && (
         <div>
-          <label className={label} htmlFor="etapas">Etapas de la obra (una por línea, en orden)</label>
-          <textarea id="etapas" rows={5} value={etapas} onChange={(e) => setEtapas(e.target.value)} className={input} placeholder={"Escalera\nAbrir la pared para la puerta\nColocar la puerta\nLevantar pared\nTerminación de la pared"} />
-          <p className="mt-1 text-xs text-gray-500">El avance de la obra se calcula por etapas terminadas. Se pueden agregar o cambiar después.</p>
+          <span className={label}>Etapas de la obra, en orden, y qué % de la obra representa cada una</span>
+          <div className="space-y-2">
+            {etapas.map((e, i) => (
+              <div key={i} className="flex gap-2">
+                <input value={e.title} onChange={(ev) => setEtapas(etapas.map((x, j) => (j === i ? { ...x, title: ev.target.value } : x)))} placeholder={["Escalera", "Abrir la pared para la puerta", "Comprar y colocar la puerta", "Levantar pared", "Terminación"][i] ?? "Etapa"} className={input} />
+                <div className="relative w-24 shrink-0">
+                  <input type="number" min={1} max={100} value={e.weight} onChange={(ev) => setEtapas(etapas.map((x, j) => (j === i ? { ...x, weight: ev.target.value } : x)))} placeholder="%" className={`${input} pr-6`} aria-label="Porcentaje de la obra" />
+                  <span className="pointer-events-none absolute right-2 top-2 text-sm text-gray-400">%</span>
+                </div>
+                <button type="button" onClick={() => setEtapas(etapas.length > 1 ? etapas.filter((_, j) => j !== i) : [{ title: "", weight: "" }])} className="px-2 text-gray-400 hover:text-red-600" title="Quitar">✕</button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => setEtapas([...etapas, { title: "", weight: "" }])} className="rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-gray-50">+ Agregar etapa</button>
+            <span className={`text-xs ${sumaPesos === 0 || sumaPesos === 100 ? "text-gray-500" : "text-amber-700"}`}>
+              {sumaPesos === 0 ? "Sin porcentajes, todas las etapas pesan igual." : sumaPesos === 100 ? "Los porcentajes suman 100 %." : `Los porcentajes suman ${sumaPesos} % (las etapas sin % reparten el resto).`}
+            </span>
+          </div>
         </div>
       )}
 

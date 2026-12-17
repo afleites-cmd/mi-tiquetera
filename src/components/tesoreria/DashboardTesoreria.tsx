@@ -9,6 +9,8 @@ import { SemaforoBadge } from "@/components/tickets/Semaforo";
 import { fmtDate } from "@/lib/format";
 
 export interface InvoiceRow {
+  /** invoice: factura cargada · quote: presupuesto que se paga sin factura (invoiceId es el id del presupuesto). */
+  kind: "invoice" | "quote";
   invoiceId: string;
   ticketId: string;
   invoiceNumber: string;
@@ -18,11 +20,12 @@ export interface InvoiceRow {
   description: string;
   amount: number;
   paidAmount: number;
+  advancesAmount: number;
   balance: number;
   progress: number;
   type: TicketType;
   completed: boolean;
-  payments: { id: string; amountPaid: number; paymentDate: string; receiptUrl: string; reference: string | null }[];
+  payments: { id: string; amountPaid: number; paymentDate: string; receiptUrl: string | null; reference: string | null }[];
   condition: PaymentCondition;
   conditionLabel: string;
   dueDate: string;
@@ -74,7 +77,9 @@ function DueBadge({ days }: { days: number }) {
 
 function ConditionBadge({ row }: { row: InvoiceRow }) {
   const cls =
-    row.condition === "INMEDIATO"
+    row.kind === "quote"
+      ? "bg-gray-200 text-gray-700"
+      : row.condition === "INMEDIATO"
       ? "bg-red-100 text-red-700"
       : row.condition === "CUENTA_CORRIENTE"
         ? "bg-purple-100 text-purple-700"
@@ -163,7 +168,7 @@ export function DashboardTesoreria({ groups, canPay }: { groups: InvoiceGroups; 
               {rows.map((r) => (
                 <tr key={r.invoiceId} className="hover:bg-gray-50">
                   <td className="p-4 font-mono font-medium text-gray-900">
-                    <a href={r.fileUrl} target="_blank" rel="noreferrer" className="hover:underline">
+                    <a href={r.fileUrl} target="_blank" rel="noreferrer" className="hover:underline" title={r.kind === "quote" ? "Ver presupuesto" : "Ver factura"}>
                       {r.invoiceNumber}
                     </a>
                   </td>
@@ -192,7 +197,7 @@ export function DashboardTesoreria({ groups, canPay }: { groups: InvoiceGroups; 
                   <td className="p-4 text-right tabular-nums">
                     <div className="font-bold text-gray-900">{ars(r.amount)}</div>
                     {!r.paid && r.paidAmount > 0 && (
-                      <div className="text-xs text-amber-700">pagado {ars(r.paidAmount)} · <strong>resta {ars(r.balance)}</strong></div>
+                      <div className="text-xs text-amber-700">pagado {ars(r.paidAmount)}{r.advancesAmount > 0 && <> (adelantos {ars(r.advancesAmount)})</>} · <strong>resta {ars(r.balance)}</strong></div>
                     )}
                     {r.paid && r.payments.length > 1 && <div className="text-xs text-gray-500">en {r.payments.length} pagos</div>}
                   </td>
@@ -210,10 +215,12 @@ export function DashboardTesoreria({ groups, canPay }: { groups: InvoiceGroups; 
                       ))}
                       {r.payments.map((p) => (
                         <div key={p.id} className="flex items-center gap-2 text-xs">
-                          <a href={p.receiptUrl} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 hover:underline">
-                            {ars(p.amountPaid)} · {fmtDate(p.paymentDate)}
-                          </a>
-                          {canPay && <BotonEliminar url={`/api/payments/${p.id}`} label="Anular" confirm={`¿Anular el pago de ${ars(p.amountPaid)}?`} className="px-2 py-0.5" />}
+                          {p.receiptUrl ? (
+                            <a href={p.receiptUrl} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 hover:underline">{ars(p.amountPaid)} · {fmtDate(p.paymentDate)}</a>
+                          ) : (
+                            <span className="font-semibold text-emerald-700">{ars(p.amountPaid)} · {fmtDate(p.paymentDate)}</span>
+                          )}
+                          {canPay && <BotonEliminar url={r.kind === "quote" ? `/api/advances/${p.id}` : `/api/payments/${p.id}`} label="Anular" confirm={`¿Anular el pago de ${ars(p.amountPaid)}?`} className="px-2 py-0.5" />}
                         </div>
                       ))}
                     </div>

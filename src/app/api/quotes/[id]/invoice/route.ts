@@ -60,9 +60,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         },
       });
 
-      // ¿Quedan presupuestos aprobados sin factura? Si no, a Tesorería.
+      if (quote.noInvoice) await tx.quote.update({ where: { id: quoteId }, data: { noInvoice: false } });
+      // ¿Quedan presupuestos aprobados sin factura (y que no se paguen sin factura)? Si no, a Tesorería.
       const missing = await tx.quote.count({
-        where: { ticketId: quote.ticketId, status: "APROBADO", invoice: null },
+        where: { ticketId: quote.ticketId, status: "APROBADO", invoice: null, noInvoice: false },
       });
       if (missing === 0) {
         await moveTicket(tx, quote.ticket, "PENDIENTE_PAGO", user, {

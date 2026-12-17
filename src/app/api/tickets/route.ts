@@ -15,7 +15,7 @@ const schema = z.object({
   type: z.nativeEnum(TicketType).default("MANTENIMIENTO"),
   rubro: z.nativeEnum(Rubro).default("OTRO"),
   /// Etapas de la obra (sólo type=OBRA), en orden.
-  etapas: z.array(z.string().trim().min(2).max(200)).max(50).optional(),
+  etapas: z.array(z.object({ title: z.string().trim().min(2).max(200), weight: z.coerce.number().int().min(1).max(100).nullable().optional() })).max(50).optional(),
   estimatedEndDate: z.coerce.date().optional(),
   photoUrl: z.string().optional(),
 });
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       const { etapas, ...data } = parsed.data;
       const t = await tx.ticket.create({ data: { ...data, createdById: user.id } });
       if (data.type === "OBRA" && etapas?.length) {
-        await tx.workItem.createMany({ data: etapas.map((title, i) => ({ ticketId: t.id, title, order: i + 1 })) });
+        await tx.workItem.createMany({ data: etapas.map((e, i) => ({ ticketId: t.id, title: e.title, weight: e.weight ?? null, order: i + 1 })) });
       }
       await tx.statusHistory.create({
         data: { ticketId: t.id, fromStatus: null, toStatus: "NUEVO", userId: user.id, comment: "Ticket creado" },

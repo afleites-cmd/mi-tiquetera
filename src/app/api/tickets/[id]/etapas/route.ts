@@ -30,13 +30,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   const { id } = await params;
-  const parsed = z.object({ title: z.string().trim().min(2).max(200) }).safeParse(await req.json().catch(() => null));
+  const parsed = z.object({ title: z.string().trim().min(2).max(200), weight: z.coerce.number().int().min(1).max(100).nullable().optional() }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Escribí el nombre de la etapa" }, { status: 400 });
   try {
     await cargarTicket(id, user);
     const item = await prisma.$transaction(async (tx) => {
       const last = await tx.workItem.findFirst({ where: { ticketId: id }, orderBy: { order: "desc" } });
-      const it = await tx.workItem.create({ data: { ticketId: id, title: parsed.data.title, order: (last?.order ?? 0) + 1 } });
+      const it = await tx.workItem.create({ data: { ticketId: id, title: parsed.data.title, weight: parsed.data.weight ?? null, order: (last?.order ?? 0) + 1 } });
       await recalcularAvance(tx, id);
       return it;
     });
@@ -48,7 +48,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   const { id } = await params;
-  const parsed = z.object({ id: z.string().uuid(), done: z.boolean().optional(), title: z.string().trim().min(2).max(200).optional() }).safeParse(await req.json().catch(() => null));
+  const parsed = z.object({ id: z.string().uuid(), done: z.boolean().optional(), title: z.string().trim().min(2).max(200).optional(), weight: z.coerce.number().int().min(1).max(100).nullable().optional() }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   const d = parsed.data;
   try {
@@ -58,7 +58,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (!it) throw new HttpError(404, "Etapa no encontrada");
       const updated = await tx.workItem.update({
         where: { id: it.id },
-        data: { ...(d.title !== undefined && { title: d.title }), ...(d.done !== undefined && { doneAt: d.done ? new Date() : null }) },
+        data: { ...(d.title !== undefined && { title: d.title }), ...(d.weight !== undefined && { weight: d.weight }), ...(d.done !== undefined && { doneAt: d.done ? new Date() : null }) },
       });
       const progress = await recalcularAvance(tx, id);
       if (d.done !== undefined) {
