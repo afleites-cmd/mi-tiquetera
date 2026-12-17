@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Priority, Rubro } from "@/generated/prisma/enums";
+import type { Priority, Rubro, TicketType } from "@/generated/prisma/enums";
+import { TIPOS } from "@/lib/obra";
 import { RUBROS, RUBRO_KEYS } from "@/lib/workflow";
 import { SemaforoSelector } from "./Semaforo";
 import { uploadFile } from "@/lib/upload-client";
@@ -16,6 +17,8 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("VERDE");
   const [rubro, setRubro] = useState<Rubro>("OTRO");
+  const [type, setType] = useState<TicketType>("MANTENIMIENTO");
+  const [etapas, setEtapas] = useState("");
   const [estimatedEndDate, setEstimatedEndDate] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +33,10 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
       const res = await fetch("/api/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locationId, floor, specificPlace, description, priority, rubro, estimatedEndDate: estimatedEndDate || undefined, photoUrl }),
+        body: JSON.stringify({
+          locationId, floor, specificPlace, description, priority, rubro, type, estimatedEndDate: estimatedEndDate || undefined, photoUrl,
+          etapas: type === "OBRA" ? etapas.split("\n").map((s) => s.trim()).filter(Boolean) : undefined,
+        }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "No se pudo crear el ticket.");
       const t = await res.json();
@@ -65,10 +71,30 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
         </div>
       </div>
 
+      <fieldset>
+        <legend className={label}>¿Qué es?</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(Object.keys(TIPOS) as TicketType[]).map((k) => (
+            <label key={k} className={`flex cursor-pointer gap-3 rounded-lg border p-3 text-sm ${type === k ? "border-blue-500 bg-blue-50 ring-2 ring-blue-200" : "border-gray-300 hover:bg-gray-50"}`}>
+              <input type="radio" name="type" value={k} checked={type === k} onChange={() => setType(k)} className="mt-0.5" />
+              <span><span className="font-semibold text-gray-900">{TIPOS[k].label}</span><br /><span className="text-xs text-gray-600">{TIPOS[k].help}</span></span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
       <div>
-        <label className={label} htmlFor="desc">¿Qué pasa?</label>
+        <label className={label} htmlFor="desc">{type === "OBRA" ? "¿Qué obra hay que hacer?" : "¿Qué pasa?"}</label>
         <textarea id="desc" required minLength={5} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} className={input} placeholder="Describí el problema con el mayor detalle posible." />
       </div>
+
+      {type === "OBRA" && (
+        <div>
+          <label className={label} htmlFor="etapas">Etapas de la obra (una por línea, en orden)</label>
+          <textarea id="etapas" rows={5} value={etapas} onChange={(e) => setEtapas(e.target.value)} className={input} placeholder={"Escalera\nAbrir la pared para la puerta\nColocar la puerta\nLevantar pared\nTerminación de la pared"} />
+          <p className="mt-1 text-xs text-gray-500">El avance de la obra se calcula por etapas terminadas. Se pueden agregar o cambiar después.</p>
+        </div>
+      )}
 
       <fieldset>
         <legend className={label}>Urgencia</legend>

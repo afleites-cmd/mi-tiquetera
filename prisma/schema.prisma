@@ -47,6 +47,12 @@ enum PaymentCondition {
 }
 
 /// Rubro de la refacción (para agrupar y para el resumen por sede).
+/// MANTENIMIENTO: arreglo puntual (cambiar una cerradura). OBRA: proyecto con etapas (salida de emergencia).
+enum TicketType {
+  MANTENIMIENTO
+  OBRA
+}
+
 enum Rubro {
   OBRA
   TECHOS
@@ -134,11 +140,14 @@ model Ticket {
   priority      Priority     @default(VERDE)
   /// Si Mantenimiento cambia la prioridad, queda registrado por qué.
   priorityNote  String?
+  type          TicketType   @default(MANTENIMIENTO)
   rubro         Rubro        @default(OTRO)
   /// Fecha estimada de finalización (la carga Mantenimiento).
   estimatedEndDate DateTime? @db.Date
   /// Fecha real en que el trabajo quedó hecho ("¿Realizado?" de la planilla). Independiente del pago.
   completedAt   DateTime?
+  /// Avance de obra 0–100 (%). Al marcar realizado pasa a 100.
+  progress      Int          @default(0)
   createdById   String
   createdBy     User         @relation("CreatedBy", fields: [createdById], references: [id])
   createdAt     DateTime     @default(now())
@@ -147,6 +156,7 @@ model Ticket {
   quotes   Quote[]
   invoices Invoice[]
   history  StatusHistory[]
+  items    WorkItem[]
 
   @@index([status, priority])
   @@index([locationId])
@@ -155,6 +165,18 @@ model Ticket {
 /// Un ticket puede tener varios presupuestos. Cada uno declara qué cubre:
 /// mano de obra, materiales, o ambos (ambos tildes). El ticket se autoriza cuando
 /// los presupuestos APROBADOS cubren las dos cosas (ver workflow.ts > quoteCoverage).
+/// Etapa de una obra (escalera, abrir pared, puerta…). El avance se calcula por etapas tildadas.
+model WorkItem {
+  id       String    @id @default(uuid())
+  ticketId String
+  ticket   Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  title    String
+  order    Int       @default(0)
+  doneAt   DateTime?
+
+  @@index([ticketId, order])
+}
+
 model Quote {
   id              String      @id @default(uuid())
   ticketId        String
@@ -198,7 +220,7 @@ model Invoice {
   uploadedBy    User             @relation(fields: [uploadedById], references: [id])
   createdAt     DateTime         @default(now())
 
-  payment Payment?
+  payments Payment[]
 
   @@index([ticketId])
   @@index([dueDate])
@@ -207,7 +229,7 @@ model Invoice {
 
 model Payment {
   id             String        @id @default(uuid())
-  invoiceId      String        @unique
+  invoiceId      String
   invoice        Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   amountPaid     Decimal       @db.Decimal(12, 2)
   paymentDate    DateTime      @default(now())
@@ -216,6 +238,8 @@ model Payment {
   reference      String?
   registeredById String
   registeredBy   User          @relation(fields: [registeredById], references: [id])
+
+  @@index([invoiceId])
 }
 
 /// Auditoría de transiciones de estado.

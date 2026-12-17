@@ -12,6 +12,7 @@ const schema = z.object({
   completed: z.boolean().optional(),
   completedAt: z.coerce.date().optional(),
   estimatedEndDate: z.coerce.date().nullable().optional(),
+  progress: z.coerce.number().int().min(0).max(100).optional(),
 });
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -27,10 +28,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const t = await prisma.ticket.findUnique({ where: { id } });
     if (!t) throw new HttpError(404, "Ticket no encontrado");
 
-    const data: { completedAt?: Date | null; estimatedEndDate?: Date | null } = {};
+    const data: { completedAt?: Date | null; estimatedEndDate?: Date | null; progress?: number } = {};
     const comments: string[] = [];
+    if (d.progress !== undefined) {
+      data.progress = d.progress;
+      comments.push(`Avance de obra: ${d.progress}%`);
+      if (d.progress === 100 && !t.completedAt && d.completed === undefined) d.completed = true;
+    }
     if (d.completed !== undefined) {
       data.completedAt = d.completed ? (d.completedAt ?? new Date()) : null;
+      if (d.completed) data.progress = 100;
       comments.push(d.completed ? `Trabajo realizado (${fmtDate(data.completedAt)})` : "Se desmarcó como realizado");
     }
     if (d.estimatedEndDate !== undefined) {

@@ -14,10 +14,10 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
 
   try {
     const fileUrl = await prisma.$transaction(async (tx) => {
-      const inv = await tx.invoice.findUnique({ where: { id }, include: { ticket: true, payment: true } });
+      const inv = await tx.invoice.findUnique({ where: { id }, include: { ticket: true, payments: true } });
       if (!inv) throw new HttpError(404, "Factura no encontrada");
       if (!isAdmin(user) && inv.uploadedById !== user.id) throw new HttpError(403, "Sólo podés eliminar facturas que cargaste vos");
-      if (inv.payment) throw new HttpError(409, "La factura ya está paga: anulá el pago primero");
+      if (inv.payments.length) throw new HttpError(409, "La factura tiene pagos registrados: anulalos primero");
 
       await tx.invoice.delete({ where: { id } });
       if (inv.ticket.status === "PENDIENTE_PAGO") {

@@ -15,7 +15,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   try {
     const ticket = await prisma.ticket.findUnique({
       where: { id },
-      include: { quotes: { include: { invoice: { include: { payment: true } } } } },
+      include: { quotes: { include: { invoice: { include: { payments: true } } } } },
     });
     if (!ticket) throw new HttpError(404, "Ticket no encontrado");
 
@@ -26,7 +26,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
 
     await prisma.ticket.delete({ where: { id } }); // cascade: presupuestos, facturas, pagos, historial
 
-    const urls = [ticket.photoUrl, ...ticket.quotes.flatMap((q) => [q.fileUrl, q.invoice?.fileUrl, q.invoice?.payment?.receiptUrl])];
+    const urls = [ticket.photoUrl, ...ticket.quotes.flatMap((q) => [q.fileUrl, q.invoice?.fileUrl, ...(q.invoice?.payments.map((p) => p.receiptUrl) ?? [])])];
     await Promise.all(urls.map(deleteAttachment));
     return NextResponse.json({ ok: true });
   } catch (err) {

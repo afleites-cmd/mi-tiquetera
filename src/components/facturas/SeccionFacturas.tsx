@@ -17,12 +17,11 @@ interface ApprovedQuote {
     amount: number;
     dueDate: string;
     fileUrl: string;
-    paid: boolean;
-    receiptUrl: string | null;
+    paidAmount: number;
+    payments: { id: string; amountPaid: number; paymentDate: string; receiptUrl: string; reference: string | null }[];
     canDelete: boolean;
     canVoidPayment: boolean;
     createdAt: string;
-    paymentDate: string | null;
   } | null;
 }
 
@@ -46,26 +45,34 @@ export function SeccionFacturas({ quotes, canInvoice }: { quotes: ApprovedQuote[
                 </span>
               </div>
               {q.invoice ? (
-                <div className="flex items-center gap-3 text-sm">
+                <div className="flex flex-wrap items-center gap-3 text-sm">
                   <a href={q.invoice.fileUrl} target="_blank" rel="noreferrer" className="font-mono text-blue-700 hover:underline">{q.invoice.invoiceNumber}</a>
                   <span className="font-semibold">{ars(q.invoice.amount)}</span>
                   <span className="text-gray-500">cargada {fmtDate(q.invoice.createdAt)} · vence {fmtDate(q.invoice.dueDate)}</span>
-                  {q.invoice.paid && q.invoice.paymentDate && (
-                    <span className="text-gray-500">pagada {fmtDate(q.invoice.paymentDate)} ({fmtDias(diasEntre(q.invoice.createdAt, q.invoice.paymentDate))} desde la carga)</span>
-                  )}
-                  {!q.invoice.paid && new Date(q.invoice.dueDate).getTime() < Date.now() && (
-                    <span className="font-semibold text-red-700">vencida hace {fmtDias(diasEntre(q.invoice.dueDate))}</span>
-                  )}
-                  {q.invoice.paid ? (
-                    <a href={q.invoice.receiptUrl ?? "#"} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 hover:underline">Pagada · comprobante</a>
-                  ) : (
-                    <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700">Pendiente de pago</span>
-                  )}
+                  {(() => {
+                    const saldo = q.invoice.amount - q.invoice.paidAmount;
+                    const saldada = saldo <= 0.005;
+                    const ult = q.invoice.payments[q.invoice.payments.length - 1];
+                    return (
+                      <>
+                        {saldada && ult && (
+                          <span className="text-gray-500">saldada {fmtDate(ult.paymentDate)} ({fmtDias(diasEntre(q.invoice.createdAt, ult.paymentDate))} desde la carga)</span>
+                        )}
+                        {!saldada && new Date(q.invoice.dueDate).getTime() < Date.now() && (
+                          <span className="font-semibold text-red-700">vencida hace {fmtDias(diasEntre(q.invoice.dueDate))}</span>
+                        )}
+                        {saldada ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Pagada</span>
+                        ) : q.invoice.paidAmount > 0 ? (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Pago parcial · pagado {ars(q.invoice.paidAmount)} · resta {ars(saldo)}</span>
+                        ) : (
+                          <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700">Pendiente de pago</span>
+                        )}
+                      </>
+                    );
+                  })()}
                   {q.invoice.canDelete && (
                     <BotonEliminar url={`/api/invoices/${q.invoice.id}`} confirm={`¿Eliminar la factura ${q.invoice.invoiceNumber}?`} className="border-gray-300 text-gray-600 hover:bg-gray-50" />
-                  )}
-                  {q.invoice.canVoidPayment && (
-                    <BotonEliminar url={`/api/invoices/${q.invoice.id}/payment`} label="Anular pago" confirm={`¿Anular el pago de la factura ${q.invoice.invoiceNumber}? Volverá a Pendiente de pago.`} />
                   )}
                 </div>
               ) : canInvoice ? (
@@ -76,6 +83,19 @@ export function SeccionFacturas({ quotes, canInvoice }: { quotes: ApprovedQuote[
                 <span className="text-xs text-gray-400">Sin factura aún</span>
               )}
             </div>
+            {q.invoice && q.invoice.payments.length > 0 && (
+              <ul className="mt-2 space-y-1 pl-4 text-xs text-gray-600">
+                {q.invoice.payments.map((p, i) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-2">
+                    <span>Pago {i + 1}: <strong>{ars(p.amountPaid)}</strong> el {fmtDate(p.paymentDate)}{p.reference && <> · ref. {p.reference}</>}</span>
+                    <a href={p.receiptUrl} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">comprobante</a>
+                    {q.invoice!.canVoidPayment && (
+                      <BotonEliminar url={`/api/payments/${p.id}`} label="Anular" confirm={`¿Anular el pago de ${ars(p.amountPaid)}?`} className="px-2 py-0.5" />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
             {loading === q.id && (
               <div className="mt-4">
                 <FormularioCargaFactura quote={q} onSuccess={() => setLoading(null)} />

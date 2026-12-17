@@ -48,6 +48,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
             <tr>
               <th className={th}>Sede</th>
               <th className={`${th} text-right`}>Cargadas</th>
+              <th className={`${th} text-right`}>De ellas, obras</th>
               <th className={`${th} text-right`}>Realizadas</th>
               <th className={`${th} text-right`}>Pendientes</th>
               <th className={`${th} text-right`}>Monto aprobado</th>
@@ -60,6 +61,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
               <tr key={f.sede} className={f.cargadas === 0 ? "text-gray-400" : ""}>
                 <td className="p-3 font-medium">{f.sede}</td>
                 <td className={num}>{f.cargadas}</td>
+                <td className={num}>{f.obras}</td>
                 <td className={num}>{f.realizadas}</td>
                 <td className={`${num} ${f.pendientes ? "font-semibold text-amber-700" : ""}`}>{f.pendientes}</td>
                 <td className={num}>{ars(f.aprobado)}</td>
@@ -72,6 +74,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
             <tr>
               <td className="p-3">Total</td>
               <td className={num}>{r.total.cargadas}</td>
+              <td className={num}>{r.total.obras}</td>
               <td className={num}>{r.total.realizadas}</td>
               <td className={num}>{r.total.pendientes}</td>
               <td className={num}>{ars(r.total.aprobado)}</td>
@@ -91,6 +94,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
                 <th className={th}>Sede</th>
                 <th className={th}>Fecha</th>
                 <th className={th}>Refacción</th>
+                <th className={th}>Tipo</th>
                 <th className={th}>Rubro</th>
                 <th className={th}>Ejecuta</th>
                 <th className={`${th} text-right`}>Aprobado</th>
@@ -107,6 +111,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
                   <td className="p-3">{d.sede}</td>
                   <td className="p-3 text-gray-500">{fmtDate(d.fecha)}</td>
                   <td className="p-3"><Link href={`/tickets/${d.id}`} className="text-blue-700 hover:underline">{d.descripcion}</Link></td>
+                  <td className="p-3">{d.tipo === "OBRA" ? "Obra" : "Mantenimiento"}</td>
                   <td className="p-3">{RUBROS[d.rubro as Rubro]}</td>
                   <td className="p-3">{d.proveedor ?? "—"}</td>
                   <td className={num}>{d.aprobado ? ars(d.aprobado) : "—"}</td>

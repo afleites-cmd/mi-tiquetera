@@ -19,12 +19,10 @@ export default async function TesoreriaPage() {
   const since = new Date();
   since.setDate(since.getDate() - 60);
 
+  // Todas las facturas; las saldadas hace más de 60 días se filtran abajo.
   const invoices = await prisma.invoice.findMany({
-    where: {
-      OR: [{ payment: null }, { payment: { paymentDate: { gte: since } } }],
-    },
     include: {
-      payment: true,
+      payments: { orderBy: { paymentDate: "asc" } },
       quote: { select: { supplier: true } },
       ticket: { include: { location: true } },
     },
@@ -32,7 +30,12 @@ export default async function TesoreriaPage() {
   });
 
   const today = new Date();
-  const rows: InvoiceRow[] = invoices.map((inv) => ({
+  const rows: InvoiceRow[] = invoices.map((inv) => {
+    const paidAmount = inv.payments.reduce((s, p) => s + p.amountPaid.toNumber(), 0);
+    const balance = Math.max(0, inv.amount.toNumber() - paidAmount);
+    const paid = balance <= 0.005;
+    const last = inv.payments[inv.payments.length - 1];
+    return {
     invoiceId: inv.id,
     ticketId: inv.ticketId,
     invoiceNumber: inv.invoiceNumber,
@@ -41,16 +44,22 @@ export default async function TesoreriaPage() {
     location: inv.ticket.location.name,
     description: inv.ticket.description,
     amount: inv.amount.toNumber(),
+    paidAmount,
+    balance,
+    progress: inv.ticket.progress,
+    type: inv.ticket.type,
+    completed: inv.ticket.completedAt !== null,
+    payments: inv.payments.map((p) => ({ id: p.id, amountPaid: p.amountPaid.toNumber(), paymentDate: p.paymentDate.toISOString(), receiptUrl: p.receiptUrl, reference: p.reference })),
     condition: inv.condition,
     conditionLabel: PAYMENT_CONDITIONS[inv.condition].label,
     dueDate: inv.dueDate.toISOString(),
     createdAt: inv.createdAt.toISOString(),
     daysLeft: daysUntilDue(inv.dueDate, today),
-    paid: inv.payment !== null,
-    paymentDate: inv.payment?.paymentDate.toISOString() ?? null,
+    paid,
+    paymentDate: last?.paymentDate.toISOString() ?? null,
     fileUrl: inv.fileUrl,
-    receiptUrl: inv.payment?.receiptUrl ?? null,
-  }));
+    };
+  }).filter((r) => !r.paid || (r.paymentDate && new Date(r.paymentDate) >= since));
 
   const pending = rows.filter((r) => !r.paid);
 

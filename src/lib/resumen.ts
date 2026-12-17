@@ -12,6 +12,7 @@ import { prisma } from "./prisma";
 export interface FilaResumen {
   sede: string;
   cargadas: number;
+  obras: number;
   realizadas: number;
   pendientes: number;
   aprobado: number;
@@ -33,6 +34,7 @@ export interface DetalleTicket {
   fecha: Date;
   descripcion: string;
   rubro: string;
+  tipo: string;
   proveedor: string | null;
   aprobado: number;
   pagado: number;
@@ -53,28 +55,29 @@ export async function resumenPorSede(year: number, month: number): Promise<Resum
       where: { createdAt: { gte: desde, lt: hasta } },
       include: {
         location: true,
-        quotes: { include: { invoice: { include: { payment: true } } } },
+        quotes: { include: { invoice: { include: { payments: true } } } },
       },
       orderBy: { createdAt: "asc" },
     }),
   ]);
 
   const porSede = new Map<string, FilaResumen>();
-  for (const s of sedes) porSede.set(s.name, { sede: s.name, cargadas: 0, realizadas: 0, pendientes: 0, aprobado: 0, pagado: 0, saldo: 0 });
+  for (const s of sedes) porSede.set(s.name, { sede: s.name, cargadas: 0, obras: 0, realizadas: 0, pendientes: 0, aprobado: 0, pagado: 0, saldo: 0 });
 
   const detalle: DetalleTicket[] = [];
   for (const t of tickets) {
-    const f = porSede.get(t.location.name) ?? porSede.set(t.location.name, { sede: t.location.name, cargadas: 0, realizadas: 0, pendientes: 0, aprobado: 0, pagado: 0, saldo: 0 }).get(t.location.name)!;
+    const f = porSede.get(t.location.name) ?? porSede.set(t.location.name, { sede: t.location.name, cargadas: 0, obras: 0, realizadas: 0, pendientes: 0, aprobado: 0, pagado: 0, saldo: 0 }).get(t.location.name)!;
     const aprobadas = t.quotes.filter((q) => q.status === "APROBADO");
     const aprobado = aprobadas.reduce((s, q) => s + q.amount.toNumber(), 0);
-    const pagado = t.quotes.reduce((s, q) => s + (q.invoice?.payment?.amountPaid.toNumber() ?? 0), 0);
+    const pagado = t.quotes.reduce((s, q) => s + (q.invoice?.payments.reduce((a, p) => a + p.amountPaid.toNumber(), 0) ?? 0), 0);
     f.cargadas++;
+    if (t.type === "OBRA") f.obras++;
     if (t.completedAt) f.realizadas++; else f.pendientes++;
     f.aprobado += aprobado;
     f.pagado += pagado;
     f.saldo = f.aprobado - f.pagado;
     detalle.push({
-      id: t.id, sede: t.location.name, fecha: t.createdAt, descripcion: t.description, rubro: t.rubro,
+      id: t.id, sede: t.location.name, fecha: t.createdAt, descripcion: t.description, rubro: t.rubro, tipo: t.type,
       proveedor: aprobadas.map((q) => q.supplier).join(" / ") || null,
       aprobado, pagado, realizado: t.completedAt, estimado: t.estimatedEndDate, estado: t.status,
     });
@@ -82,8 +85,8 @@ export async function resumenPorSede(year: number, month: number): Promise<Resum
 
   const filas = [...porSede.values()];
   const total = filas.reduce(
-    (a, f) => ({ sede: "Total", cargadas: a.cargadas + f.cargadas, realizadas: a.realizadas + f.realizadas, pendientes: a.pendientes + f.pendientes, aprobado: a.aprobado + f.aprobado, pagado: a.pagado + f.pagado, saldo: a.saldo + f.saldo }),
-    { sede: "Total", cargadas: 0, realizadas: 0, pendientes: 0, aprobado: 0, pagado: 0, saldo: 0 },
+    (a, f) => ({ sede: "Total", cargadas: a.cargadas + f.cargadas, obras: a.obras + f.obras, realizadas: a.realizadas + f.realizadas, pendientes: a.pendientes + f.pendientes, aprobado: a.aprobado + f.aprobado, pagado: a.pagado + f.pagado, saldo: a.saldo + f.saldo }),
+    { sede: "Total", cargadas: 0, obras: 0, realizadas: 0, pendientes: 0, aprobado: 0, pagado: 0, saldo: 0 },
   );
   return { year, month, filas, total, detalle };
 }

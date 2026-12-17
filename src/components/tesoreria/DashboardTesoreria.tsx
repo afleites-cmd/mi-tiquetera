@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { PaymentCondition, Priority } from "@/generated/prisma/enums";
+import type { PaymentCondition, Priority, TicketType } from "@/generated/prisma/enums";
+import { TipoBadge } from "@/components/tickets/TipoBadge";
 import { ModalRegistrarPago } from "./ModalRegistrarPago";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
 import { SemaforoBadge } from "@/components/tickets/Semaforo";
@@ -16,6 +17,12 @@ export interface InvoiceRow {
   location: string;
   description: string;
   amount: number;
+  paidAmount: number;
+  balance: number;
+  progress: number;
+  type: TicketType;
+  completed: boolean;
+  payments: { id: string; amountPaid: number; paymentDate: string; receiptUrl: string; reference: string | null }[];
   condition: PaymentCondition;
   conditionLabel: string;
   dueDate: string;
@@ -24,7 +31,6 @@ export interface InvoiceRow {
   paid: boolean;
   paymentDate: string | null;
   fileUrl: string;
-  receiptUrl: string | null;
 }
 
 export interface InvoiceGroups {
@@ -36,7 +42,19 @@ export interface InvoiceGroups {
 
 const ars = (n: number) =>
   n.toLocaleString("es-AR", { style: "currency", currency: "ARS" });
-const sum = (rows: InvoiceRow[]) => rows.reduce((s, r) => s + r.amount, 0);
+/** Los KPI de pendientes muestran el saldo a pagar; el de pagadas, lo pagado. */
+const sum = (rows: InvoiceRow[]) => rows.reduce((s, r) => s + (r.paid ? r.paidAmount : r.balance), 0);
+
+function Avance({ row }: { row: InvoiceRow }) {
+  if (row.completed) return <span className="text-xs font-semibold text-emerald-700">✓ Realizado</span>;
+  if (row.type !== "OBRA") return <span className="text-xs text-gray-500">En curso</span>;
+  return (
+    <div className="flex items-center gap-2" title={`Avance de obra ${row.progress}%`}>
+      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-200"><div className="h-full rounded-full bg-blue-500" style={{ width: `${row.progress}%` }} /></div>
+      <span className="text-xs font-semibold tabular-nums text-blue-700">{row.progress}%</span>
+    </div>
+  );
+}
 
 function DueBadge({ days }: { days: number }) {
   const cls =
@@ -50,7 +68,7 @@ function DueBadge({ days }: { days: number }) {
   const txt =
     days < 0 ? `Vencida hace ${-days} d` : days === 0 ? "Vence hoy" : `En ${days} d`;
   return (
-    <span className={`rounded-full px-2 py-1 text-xs font-semibold ${cls}`}>{txt}</span>
+    <span className={`whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${cls}`}>{txt}</span>
   );
 }
 
@@ -129,14 +147,15 @@ export function DashboardTesoreria({ groups, canPay }: { groups: InvoiceGroups; 
                 <th className="p-4">Proveedor / Sede</th>
                 <th className="p-4">Condición</th>
                 <th className="p-4">{tab === "paid" ? "Pagada el" : "Vencimiento"}</th>
-                <th className="p-4 text-right">Monto</th>
+                <th className="p-4">Avance</th>
+                <th className="p-4 text-right">{tab === "paid" ? "Monto" : "Monto / Saldo"}</th>
                 <th className="p-4 text-center">Acción</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm text-gray-700">
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="p-10 text-center text-gray-400">
+                  <td colSpan={7} className="p-10 text-center text-gray-400">
                     Nada pendiente en este grupo.
                   </td>
                 </tr>
@@ -151,6 +170,7 @@ export function DashboardTesoreria({ groups, canPay }: { groups: InvoiceGroups; 
                   <td className="p-4">
                     <div className="flex items-center gap-2 font-medium">
                       {r.supplier}
+                      <TipoBadge type={r.type} size="xs" />
                       {r.priority === "ROJO" && <SemaforoBadge priority="ROJO" />}
                     </div>
                     <div className="text-xs text-gray-500">
@@ -168,27 +188,35 @@ export function DashboardTesoreria({ groups, canPay }: { groups: InvoiceGroups; 
                       </div>
                     )}
                   </td>
-                  <td className="p-4 text-right font-bold tabular-nums text-gray-900">{ars(r.amount)}</td>
-                  <td className="p-4 text-center">
-                    {r.paid ? (
-                      <div className="flex items-center justify-center gap-2">
-                        <a href={r.receiptUrl ?? "#"} target="_blank" rel="noreferrer" className="text-xs font-semibold text-emerald-700 hover:underline">
-                          Ver comprobante
-                        </a>
-                        {canPay && (
-                          <BotonEliminar url={`/api/invoices/${r.invoiceId}/payment`} label="Anular" confirm={`¿Anular el pago de ${r.invoiceNumber}?`} />
-                        )}
-                      </div>
-                    ) : !canPay ? (
-                      <span className="text-xs text-gray-400">Pendiente</span>
-                    ) : (
-                      <button
-                        onClick={() => setSelected(r)}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-                      >
-                        Pagar y Adjuntar
-                      </button>
+                  <td className="p-4"><Avance row={r} /></td>
+                  <td className="p-4 text-right tabular-nums">
+                    <div className="font-bold text-gray-900">{ars(r.amount)}</div>
+                    {!r.paid && r.paidAmount > 0 && (
+                      <div className="text-xs text-amber-700">pagado {ars(r.paidAmount)} · <strong>resta {ars(r.balance)}</strong></div>
                     )}
+                    {r.paid && r.payments.length > 1 && <div className="text-xs text-gray-500">en {r.payments.length} pagos</div>}
+                  </td>
+                  <td className="p-4 text-center">
+                    <div className="flex flex-col items-center gap-1">
+                      {!r.paid && (canPay ? (
+                        <button
+                          onClick={() => setSelected(r)}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                        >
+                          {r.paidAmount > 0 ? "Registrar otro pago" : "Pagar y Adjuntar"}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-gray-400">Pendiente</span>
+                      ))}
+                      {r.payments.map((p) => (
+                        <div key={p.id} className="flex items-center gap-2 text-xs">
+                          <a href={p.receiptUrl} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 hover:underline">
+                            {ars(p.amountPaid)} · {fmtDate(p.paymentDate)}
+                          </a>
+                          {canPay && <BotonEliminar url={`/api/payments/${p.id}`} label="Anular" confirm={`¿Anular el pago de ${ars(p.amountPaid)}?`} className="px-2 py-0.5" />}
+                        </div>
+                      ))}
+                    </div>
                   </td>
                 </tr>
               ))}

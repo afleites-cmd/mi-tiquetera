@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { PRIORITIES, RUBROS } from "@/lib/workflow";
 import { Realizado } from "@/components/tickets/Realizado";
+import { EtapasObra } from "@/components/tickets/EtapasObra";
+import { TipoBadge } from "@/components/tickets/TipoBadge";
 import { TiemposPorEtapa } from "@/components/tickets/TiemposPorEtapa";
 import { demoraTicket } from "@/lib/format";
 import { can, isAdmin } from "@/lib/permissions";
@@ -26,8 +28,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     include: {
       location: true,
       createdBy: { select: { name: true } },
-      quotes: { orderBy: { createdAt: "asc" }, include: { invoice: { include: { payment: true } } } },
+      quotes: { orderBy: { createdAt: "asc" }, include: { invoice: { include: { payments: { orderBy: { paymentDate: "asc" } } } } } },
       history: { orderBy: { createdAt: "asc" }, include: { user: { select: { name: true } } } },
+      items: { orderBy: { order: "asc" } },
     },
   });
   if (!ticket) notFound();
@@ -53,10 +56,11 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       invoice: q.invoice
         ? {
             id: q.invoice.id, invoiceNumber: q.invoice.invoiceNumber, amount: q.invoice.amount.toNumber(), dueDate: q.invoice.dueDate.toISOString(), fileUrl: q.invoice.fileUrl,
-            createdAt: q.invoice.createdAt.toISOString(), paymentDate: q.invoice.payment?.paymentDate.toISOString() ?? null,
-            paid: !!q.invoice.payment, receiptUrl: q.invoice.payment?.receiptUrl ?? null,
-            canDelete: !q.invoice.payment && (admin || q.invoice.uploadedById === user.id),
-            canVoidPayment: !!q.invoice.payment && (admin || can(user, "REGISTRAR_PAGOS")),
+            createdAt: q.invoice.createdAt.toISOString(),
+            paidAmount: q.invoice.payments.reduce((s, p) => s + p.amountPaid.toNumber(), 0),
+            payments: q.invoice.payments.map((p) => ({ id: p.id, amountPaid: p.amountPaid.toNumber(), paymentDate: p.paymentDate.toISOString(), receiptUrl: p.receiptUrl, reference: p.reference })),
+            canDelete: q.invoice.payments.length === 0 && (admin || q.invoice.uploadedById === user.id),
+            canVoidPayment: admin || can(user, "REGISTRAR_PAGOS"),
           }
         : null,
     }));
@@ -69,6 +73,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           <div>
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <SemaforoBadge priority={ticket.priority} size="lg" />
+              <TipoBadge type={ticket.type} />
               <EstadoBadge status={ticket.status} />
               <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">{RUBROS[ticket.rubro]}</span>
             </div>
@@ -102,9 +107,17 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           <Realizado
             ticketId={ticket.id}
             completedAt={ticket.completedAt?.toISOString() ?? null}
+            progress={ticket.progress}
+            esObra={ticket.type === "OBRA"}
+            avancePorEtapas={ticket.items.length > 0}
             estimatedEndDate={ticket.estimatedEndDate?.toISOString() ?? null}
             canEdit={admin || can(user, "CARGAR_PRESUPUESTOS")}
           />
+          {ticket.type === "OBRA" && (
+
+            <EtapasObra ticketId={ticket.id} items={ticket.items.map((i) => ({ id: i.id, title: i.title, doneAt: i.doneAt?.toISOString() ?? null }))} progress={ticket.progress} canEdit={admin || can(user, "CARGAR_PRESUPUESTOS") || (ticket.createdById === user.id && ticket.status === "NUEVO")} />
+
+          )}
         </div>
       </section>
 

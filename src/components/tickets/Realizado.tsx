@@ -9,11 +9,17 @@ export function Realizado({
   ticketId,
   completedAt,
   estimatedEndDate,
+  progress,
+  esObra,
+  avancePorEtapas,
   canEdit,
 }: {
   ticketId: string;
   completedAt: string | null;
   estimatedEndDate: string | null;
+  progress: number;
+  esObra: boolean;
+  avancePorEtapas: boolean;
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -21,6 +27,7 @@ export function Realizado({
   const [eta, setEta] = useState(estimatedEndDate ? estimatedEndDate.slice(0, 10) : "");
   const [editEta, setEditEta] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pct, setPct] = useState(progress);
 
   async function patch(body: Record<string, unknown>) {
     setBusy(true);
@@ -32,7 +39,8 @@ export function Realizado({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
+    <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center gap-3">
       {completedAt ? (
         <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">✓ Trabajo realizado el {fmtDate(completedAt)}</span>
       ) : (
@@ -59,6 +67,21 @@ export function Realizado({
           )}
         </div>
       )}
+    </div>
+    {esObra && !avancePorEtapas && <div className="flex items-center gap-3">
+      <span className="w-28 shrink-0 text-xs font-medium text-gray-600">Avance de obra</span>
+      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-200">
+        <div className={`h-full rounded-full transition-all ${pct >= 100 ? "bg-emerald-500" : "bg-blue-500"}`} style={{ width: `${pct}%` }} />
+      </div>
+      {canEdit && !completedAt && !avancePorEtapas ? (
+        <>
+          <input type="range" min={0} max={100} step={5} value={pct} onChange={(e) => setPct(Number(e.target.value))} onMouseUp={() => pct !== progress && patch({ progress: pct })} onTouchEnd={() => pct !== progress && patch({ progress: pct })} onKeyUp={() => pct !== progress && patch({ progress: pct })} className="w-28" aria-label="Avance de obra" />
+          <span className="w-10 text-right text-xs font-semibold tabular-nums">{pct}%</span>
+        </>
+      ) : (
+        <span className="w-10 text-right text-xs font-semibold tabular-nums">{progress}%{avancePorEtapas && <span className="font-normal text-gray-500"> por etapas</span>}</span>
+      )}
+    </div>}
     </div>
   );
 }

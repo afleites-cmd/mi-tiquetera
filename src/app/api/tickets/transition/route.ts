@@ -6,7 +6,7 @@
 //   cargar presupuesto  → POST /api/tickets/[id]/quotes     (NUEVO|RECHAZADO → EN_PRESUPUESTACION)
 //   revisar presupuesto → POST /api/quotes/[id]/review       (→ AUTORIZADO | RECHAZADO)
 //   cargar factura      → POST /api/quotes/[id]/invoice      (AUTORIZADO → PENDIENTE_PAGO)
-//   registrar pago      → POST /api/invoices/[id]/payment    (PENDIENTE_PAGO → FINALIZADO)
+//   registrar pago      → POST /api/invoices/[id]/payment    (parciales; al saldar todo → FINALIZADO)
 
 import { NextResponse } from "next/server";
 import { z } from "zod";

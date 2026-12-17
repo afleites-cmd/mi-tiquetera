@@ -7,6 +7,8 @@ import { uploadFile } from "@/lib/upload-client";
 import { AdjuntoInput } from "@/components/ui/AdjuntoInput";
 import type { InvoiceRow } from "./DashboardTesoreria";
 
+const ars = (n: number) => n.toLocaleString("es-AR", { style: "currency", currency: "ARS" });
+
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "TRANSFERENCIA", label: "Transferencia" },
   { value: "CHEQUE", label: "Cheque" },
@@ -15,7 +17,7 @@ const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "OTRO", label: "Otro" },
 ];
 
-/** Tesorería adjunta el comprobante y dispara PENDIENTE_PAGO -> FINALIZADO. */
+/** Tesorería registra un pago total o parcial con comprobante; al saldar todo → FINALIZADO. */
 export function ModalRegistrarPago({
   invoice,
   onClose,
@@ -26,7 +28,7 @@ export function ModalRegistrarPago({
   const router = useRouter();
   const [method, setMethod] = useState<PaymentMethod>("TRANSFERENCIA");
   const [reference, setReference] = useState("");
-  const [amountPaid, setAmountPaid] = useState(invoice.amount.toFixed(2));
+  const [amountPaid, setAmountPaid] = useState(invoice.balance.toFixed(2));
   const [receipt, setReceipt] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +36,9 @@ export function ModalRegistrarPago({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!receipt) return setError("Adjuntá el comprobante de pago.");
+    const monto = Number(amountPaid);
+    if (!(monto > 0)) return setError("Ingresá un monto mayor a cero.");
+    if (monto > invoice.balance + 0.005) return setError(`El monto supera el saldo pendiente (${ars(invoice.balance)}).`);
     setError(null);
     setBusy(true);
     try {
@@ -71,11 +76,20 @@ export function ModalRegistrarPago({
           <p className="text-sm text-gray-500">
             {invoice.invoiceNumber} · {invoice.supplier}
           </p>
+          <p className="mt-1 text-sm text-gray-700">
+            Factura {ars(invoice.amount)}
+            {invoice.paidAmount > 0 && <> · ya pagado {ars(invoice.paidAmount)}</>} · <strong>saldo {ars(invoice.balance)}</strong>
+          </p>
         </div>
 
         <label className="block text-sm">
-          <span className="mb-1 block font-medium text-gray-700">Monto pagado</span>
-          <input type="number" step="0.01" min="0.01" value={amountPaid} onChange={(e) => setAmountPaid(e.target.value)} className={input} />
+          <span className="mb-1 block font-medium text-gray-700">Monto de este pago</span>
+          <input type="number" step="0.01" min="0.01" max={invoice.balance.toFixed(2)} value={amountPaid} onChange={(e) => setAmountPaid(e.target.value)} className={input} />
+          <span className="mt-1 block text-xs text-gray-500">
+            {Number(amountPaid) > 0 && Number(amountPaid) < invoice.balance - 0.005
+              ? `Pago parcial: quedarán ${ars(invoice.balance - Number(amountPaid))} pendientes.`
+              : "Pago total: la factura queda saldada."}
+          </span>
         </label>
 
         <label className="block text-sm">
