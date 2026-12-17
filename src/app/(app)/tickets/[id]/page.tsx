@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { PRIORITIES, RUBROS } from "@/lib/workflow";
 import { Realizado } from "@/components/tickets/Realizado";
+import { TiemposPorEtapa } from "@/components/tickets/TiemposPorEtapa";
+import { demoraTicket } from "@/lib/format";
 import { can, isAdmin } from "@/lib/permissions";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
 import { SemaforoBadge } from "@/components/tickets/Semaforo";
@@ -41,6 +43,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     id: q.id, supplier: q.supplier, amount: q.amount.toNumber(), detail: q.detail, fileUrl: q.fileUrl,
     coversLabor: q.coversLabor, coversMaterials: q.coversMaterials, status: q.status, rejectionReason: q.rejectionReason,
     canDelete: !q.invoice && (admin || (q.createdById === user.id && q.status === "PENDIENTE")),
+    createdAt: q.createdAt.toISOString(), reviewedAt: q.reviewedAt?.toISOString() ?? null,
   }));
 
   const approvedQuotes = ticket.quotes
@@ -50,6 +53,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       invoice: q.invoice
         ? {
             id: q.invoice.id, invoiceNumber: q.invoice.invoiceNumber, amount: q.invoice.amount.toNumber(), dueDate: q.invoice.dueDate.toISOString(), fileUrl: q.invoice.fileUrl,
+            createdAt: q.invoice.createdAt.toISOString(), paymentDate: q.invoice.payment?.paymentDate.toISOString() ?? null,
             paid: !!q.invoice.payment, receiptUrl: q.invoice.payment?.receiptUrl ?? null,
             canDelete: !q.invoice.payment && (admin || q.invoice.uploadedById === user.id),
             canVoidPayment: !!q.invoice.payment && (admin || can(user, "REGISTRAR_PAGOS")),
@@ -70,7 +74,8 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             </div>
             <h1 className="text-xl font-bold">{ticket.location.name} · {ticket.floor} · {ticket.specificPlace}</h1>
             <p className="mt-1 text-sm text-gray-500">
-              Creado por {ticket.createdBy.name} el {fmtDate(ticket.createdAt)}
+              Cargado por {ticket.createdBy.name} el {fmtDateTime(ticket.createdAt)} ·{" "}
+              {(() => { const d = demoraTicket(ticket); return <span className={d.tono === "late" ? "font-semibold text-red-700" : d.tono === "warn" ? "font-semibold text-amber-700" : "text-gray-700"}>{d.texto}</span>; })()}
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-2">
@@ -118,9 +123,15 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         <SeccionFacturas quotes={approvedQuotes} canInvoice={can(user, "CARGAR_FACTURAS")} />
       )}
 
-      {/* Historial */}
+      {/* Tiempos por etapa + Historial */}
       <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-3 text-lg font-semibold">Historial</h2>
+        <h2 className="mb-3 text-lg font-semibold">Tiempos por etapa</h2>
+        <TiemposPorEtapa
+          history={ticket.history.filter((h) => h.fromStatus !== h.toStatus).map((h) => ({ toStatus: h.toStatus, at: h.createdAt.toISOString() }))}
+          createdAt={ticket.createdAt.toISOString()}
+          status={ticket.status}
+        />
+        <h2 className="mb-3 mt-6 text-lg font-semibold">Historial</h2>
         <ol className="space-y-2 text-sm">
           {ticket.history.map((h) => (
             <li key={h.id} className="flex gap-3">

@@ -44,6 +44,7 @@ export default async function TesoreriaPage() {
     condition: inv.condition,
     conditionLabel: PAYMENT_CONDITIONS[inv.condition].label,
     dueDate: inv.dueDate.toISOString(),
+    createdAt: inv.createdAt.toISOString(),
     daysLeft: daysUntilDue(inv.dueDate, today),
     paid: inv.payment !== null,
     paymentDate: inv.payment?.paymentDate.toISOString() ?? null,

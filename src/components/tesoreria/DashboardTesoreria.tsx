@@ -19,6 +19,7 @@ export interface InvoiceRow {
   condition: PaymentCondition;
   conditionLabel: string;
   dueDate: string;
+  createdAt: string;
   daysLeft: number;
   paid: boolean;
   paymentDate: string | null;
@@ -153,7 +154,7 @@ export function DashboardTesoreria({ groups, canPay }: { groups: InvoiceGroups; 
                       {r.priority === "ROJO" && <SemaforoBadge priority="ROJO" />}
                     </div>
                     <div className="text-xs text-gray-500">
-                      {r.location} · <span className="truncate">{r.description}</span>
+                      {r.location} · <span className="truncate">{r.description}</span> · cargada {fmtDate(r.createdAt)}
                     </div>
                   </td>
                   <td className="p-4"><ConditionBadge row={r} /></td>

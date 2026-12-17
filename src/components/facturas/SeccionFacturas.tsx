@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import FormularioCargaFactura from "./FormularioCargaFactura";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, diasEntre, fmtDias } from "@/lib/format";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
 
 interface ApprovedQuote {
@@ -21,6 +21,8 @@ interface ApprovedQuote {
     receiptUrl: string | null;
     canDelete: boolean;
     canVoidPayment: boolean;
+    createdAt: string;
+    paymentDate: string | null;
   } | null;
 }
 
@@ -47,7 +49,13 @@ export function SeccionFacturas({ quotes, canInvoice }: { quotes: ApprovedQuote[
                 <div className="flex items-center gap-3 text-sm">
                   <a href={q.invoice.fileUrl} target="_blank" rel="noreferrer" className="font-mono text-blue-700 hover:underline">{q.invoice.invoiceNumber}</a>
                   <span className="font-semibold">{ars(q.invoice.amount)}</span>
-                  <span className="text-gray-500">vence {fmtDate(q.invoice.dueDate)}</span>
+                  <span className="text-gray-500">cargada {fmtDate(q.invoice.createdAt)} · vence {fmtDate(q.invoice.dueDate)}</span>
+                  {q.invoice.paid && q.invoice.paymentDate && (
+                    <span className="text-gray-500">pagada {fmtDate(q.invoice.paymentDate)} ({fmtDias(diasEntre(q.invoice.createdAt, q.invoice.paymentDate))} desde la carga)</span>
+                  )}
+                  {!q.invoice.paid && new Date(q.invoice.dueDate).getTime() < Date.now() && (
+                    <span className="font-semibold text-red-700">vencida hace {fmtDias(diasEntre(q.invoice.dueDate))}</span>
+                  )}
                   {q.invoice.paid ? (
                     <a href={q.invoice.receiptUrl ?? "#"} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 hover:underline">Pagada · comprobante</a>
                   ) : (

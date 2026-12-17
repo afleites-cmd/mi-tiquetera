@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { MESES, resumenPorSede } from "@/lib/resumen";
 import { RUBROS } from "@/lib/workflow";
-import { ars, fmtDate, fmtDateOnly } from "@/lib/format";
+import { ars, fmtDate, fmtDateOnly, demoraTicket } from "@/lib/format";
 import { ESTADO } from "@/components/tickets/EstadoBadge";
 import type { Rubro, TicketStatus } from "@/generated/prisma/enums";
 
@@ -96,11 +96,12 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
                 <th className={`${th} text-right`}>Aprobado</th>
                 <th className={`${th} text-right`}>Pagado</th>
                 <th className={th}>Realizado</th>
+                <th className={th}>Demora</th>
                 <th className={th}>Estado</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {r.detalle.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-gray-400">Sin tickets en este mes.</td></tr>}
+              {r.detalle.length === 0 && <tr><td colSpan={10} className="p-6 text-center text-gray-400">Sin tickets en este mes.</td></tr>}
               {r.detalle.map((d) => (
                 <tr key={d.id}>
                   <td className="p-3">{d.sede}</td>
@@ -111,6 +112,9 @@ export default async function ResumenPage({ searchParams }: { searchParams: Prom
                   <td className={num}>{d.aprobado ? ars(d.aprobado) : "—"}</td>
                   <td className={num}>{d.pagado ? ars(d.pagado) : "—"}</td>
                   <td className="p-3">{d.realizado ? <span className="text-emerald-700">✓ {fmtDate(d.realizado)}</span> : d.estimado ? <span className="text-gray-500">est. {fmtDateOnly(d.estimado)}</span> : "—"}</td>
+                  <td className="p-3 text-xs">
+                    {(() => { const x = demoraTicket({ createdAt: d.fecha, completedAt: d.realizado, estimatedEndDate: d.estimado }); return <span className={x.tono === "late" ? "font-semibold text-red-700" : x.tono === "warn" ? "font-semibold text-amber-700" : "text-gray-600"}>{x.texto}</span>; })()}
+                  </td>
                   <td className="p-3 text-xs">{ESTADO[d.estado as TicketStatus].label}</td>
                 </tr>
               ))}

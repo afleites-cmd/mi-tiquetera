@@ -6,7 +6,7 @@ import { byPriorityThenAge, RUBROS } from "@/lib/workflow";
 import { can } from "@/lib/permissions";
 import { SemaforoBadge } from "@/components/tickets/Semaforo";
 import { EstadoBadge } from "@/components/tickets/EstadoBadge";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, demoraTicket } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -74,12 +74,13 @@ export default async function TicketsPage({
               <th className="hidden p-3 sm:table-cell">Sede / Lugar</th>
               <th className="p-3">Descripción</th>
               <th className="p-3">Estado</th>
-              <th className="hidden p-3 md:table-cell">Creado</th>
+              <th className="hidden p-3 md:table-cell">Cargado</th>
+              <th className="p-3">Demora</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {tickets.length === 0 && (
-              <tr><td colSpan={5} className="p-8 text-center text-gray-400">No hay tickets en esta vista.</td></tr>
+              <tr><td colSpan={6} className="p-8 text-center text-gray-400">No hay tickets en esta vista.</td></tr>
             )}
             {tickets.map((t) => (
               <tr key={t.id} className="hover:bg-gray-50">
@@ -99,6 +100,9 @@ export default async function TicketsPage({
                   <div className="mt-1 text-xs text-gray-500">{RUBROS[t.rubro]}{t.completedAt && <span className="text-emerald-700"> · ✓ realizado</span>}</div>
                 </td>
                 <td className="hidden p-3 text-gray-500 md:table-cell">{fmtDate(t.createdAt)}</td>
+                <td className="p-3 text-xs">
+                  {(() => { const d = demoraTicket(t); return <span className={d.tono === "late" ? "font-semibold text-red-700" : d.tono === "warn" ? "font-semibold text-amber-700" : "text-gray-600"}>{d.texto}</span>; })()}
+                </td>
               </tr>
             ))}
           </tbody>

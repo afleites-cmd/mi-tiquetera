@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { QuoteStatus, TicketStatus } from "@/generated/prisma/enums";
 import { quoteCoverage, type QuoteCoverage } from "@/lib/workflow";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
+import { fmtDate, diasEntre, fmtDias } from "@/lib/format";
 
 /**
  * Lista de presupuestos de un ticket con el estado de cobertura.
@@ -23,6 +24,8 @@ export interface QuoteItem {
   status: QuoteStatus;
   rejectionReason: string | null;
   canDelete: boolean;
+  createdAt: string;
+  reviewedAt: string | null;
 }
 
 interface Props {
@@ -141,6 +144,11 @@ export function PanelPresupuestos({ ticketId, ticketStatus, canReview: mayReview
                 {q.coversLabor && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">Mano de obra</span>}
                 {q.coversMaterials && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">Materiales</span>}
               </div>
+              <p className="mt-0.5 text-xs text-gray-500">
+                Cargado el {fmtDate(q.createdAt)}
+                {q.reviewedAt && <> · {q.status === "APROBADO" ? "aprobado" : "rechazado"} el {fmtDate(q.reviewedAt)} ({fmtDias(diasEntre(q.createdAt, q.reviewedAt))} de demora)</>}
+                {q.status === "PENDIENTE" && <> · <span className={diasEntre(q.createdAt) >= 5 ? "font-semibold text-amber-700" : ""}>esperando hace {fmtDias(diasEntre(q.createdAt))}</span></>}
+              </p>
               {q.detail && <p className="mt-1 text-sm text-gray-600">{q.detail}</p>}
               {q.rejectionReason && <p className="mt-1 text-xs text-red-600">Motivo: {q.rejectionReason}</p>}
             </div>
