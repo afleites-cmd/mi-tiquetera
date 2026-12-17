@@ -27,7 +27,9 @@ export default async function LoginPage({
     <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
       <form action={login} className="w-full max-w-sm space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Tiquetera de Mantenimiento</h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/icon-192.png" alt="" className="mb-3 h-14 w-14" />
+          <h1 className="text-xl font-bold text-gray-900">Mantenimiento Moebius</h1>
           <p className="text-sm text-gray-500">Ingresá con tu usuario.</p>
         </div>
         <input type="hidden" name="callbackUrl" value={callbackUrl ?? ""} />
