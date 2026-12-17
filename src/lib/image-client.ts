@@ -10,7 +10,8 @@ export async function compressImage(file: File): Promise<File> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions);
     const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && file.size < 600 * 1024) { bitmap.close(); return file; }
+    const yaEsWeb = file.type === "image/jpeg" || file.type === "image/png";
+    if (yaEsWeb && scale === 1 && file.size < 600 * 1024) { bitmap.close(); return file; }
 
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);

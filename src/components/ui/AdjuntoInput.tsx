@@ -31,15 +31,16 @@ export function AdjuntoInput({
     return () => URL.revokeObjectURL(url);
   }, [value]);
 
-  const accept = allowPdf ? "image/jpeg,image/png,application/pdf" : "image/jpeg,image/png";
+  const accept = allowPdf ? "image/*,application/pdf" : "image/*";
 
   function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] ?? null;
     e.target.value = ""; // permite volver a elegir el mismo archivo
     setError(null);
     if (!f) return;
-    if (!accept.split(",").includes(f.type)) return setError(allowPdf ? "Sólo fotos (JPG/PNG) o PDF." : "Sólo fotos (JPG/PNG).");
-    if (f.size > 25 * 1024 * 1024) return setError("El archivo supera los 25 MB.");
+    const esImagen = f.type.startsWith("image/");
+    if (!esImagen && !(allowPdf && f.type === "application/pdf")) return setError(allowPdf ? "Sólo fotos o PDF." : "Sólo fotos.");
+    if (!esImagen && f.size > 25 * 1024 * 1024) return setError(`El PDF pesa ${(f.size / 1024 / 1024).toFixed(1)} MB; el máximo es 25 MB.`);
     onChange(f);
   }
 
