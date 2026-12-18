@@ -1,6 +1,7 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { sedesVisibles, esCompras, pedidosPendientesCompras } from "@/lib/limpieza";
+import { sedesVisibles, esCompras, pedidosPendientesCompras, gestionaStock } from "@/lib/limpieza";
 import { NavLimpieza } from "@/components/limpieza/NavLimpieza";
 import { CargarFactura } from "@/components/limpieza/CargarFactura";
 
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function FacturaPage({ searchParams }: { searchParams: Promise<{ sede?: string }> }) {
   const user = await requirePermission("VER_LIMPIEZA");
+  if (!gestionaStock(user)) redirect("/limpieza");
   const sp = await searchParams;
   const sedes = await sedesVisibles(user);
   const sede = sedes.find((s) => s.id === sp.sede) ?? sedes.find((s) => s.id === user.locationId) ?? sedes[0];

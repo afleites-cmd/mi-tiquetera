@@ -41,6 +41,14 @@ export function esCompras(user: SessionUser) {
   return isAdmin(user) || can(user, "VER_TODOS_LOS_TICKETS");
 }
 
+/** Quién puede ingresar/ajustar stock, crear productos y cargar facturas: compras/gerencia/admin. El rol Limpieza sólo consume (a uso → terminado) y arma pedidos. */
+export function gestionaStock(user: SessionUser) {
+  return esCompras(user);
+}
+export function assertGestionaStock(user: SessionUser) {
+  if (!gestionaStock(user)) throw new HttpError(403, "El personal de limpieza no puede ingresar ni ajustar stock: eso lo hace compras al entregar el pedido o cargar la factura");
+}
+
 export const ESTADOS_PEDIDO = {
   BORRADOR: { label: "Borrador", color: "bg-gray-100 text-gray-700" },
   ENVIADO: { label: "Enviado a compras", color: "bg-blue-100 text-blue-800" },

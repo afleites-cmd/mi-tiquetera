@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
-import { assertLimpieza, auditar } from "@/lib/limpieza";
+import { assertLimpieza, auditar, assertGestionaStock } from "@/lib/limpieza";
 
 const schema = z.object({
   categoryId: z.string().uuid(),
@@ -29,12 +29,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  // Alta: sólo compras/gerencia/admin
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Datos inválidos", details: parsed.error.flatten() }, { status: 400 });
   try {
     assertLimpieza(user);
+    assertGestionaStock(user);
     const cat = await prisma.cleaningCategory.findUnique({ where: { id: parsed.data.categoryId } });
     if (!cat) throw new HttpError(404, "Categoría no encontrada");
     const p = await prisma.cleaningProduct.create({ data: { ...parsed.data, brand: parsed.data.brand || null, presentation: parsed.data.presentation || null, photoUrl: parsed.data.photoUrl ?? null } });

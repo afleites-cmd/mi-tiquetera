@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
 import { isAdmin } from "@/lib/permissions";
-import { assertLimpieza, assertSede, auditar, MOVIMIENTOS } from "@/lib/limpieza";
+import { assertLimpieza, assertSede, auditar, MOVIMIENTOS, assertGestionaStock } from "@/lib/limpieza";
 
 const schema = z.object({
   productId: z.string().uuid(),
@@ -32,6 +32,7 @@ export async function POST(req: Request) {
   try {
     assertLimpieza(user);
     await assertSede(user, d.locationId);
+    if (d.type === "INGRESO" || d.type === "AJUSTE") assertGestionaStock(user);
     const result = await prisma.$transaction(async (tx) => {
       const product = await tx.cleaningProduct.findUnique({ where: { id: d.productId } });
       if (!product || !product.active) throw new HttpError(404, "Producto no encontrado o inactivo");

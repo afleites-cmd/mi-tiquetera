@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { sedesVisibles, inicioMes, esCompras, labelMes, pedidosPendientesCompras } from "@/lib/limpieza";
+import { sedesVisibles, inicioMes, esCompras, labelMes, pedidosPendientesCompras, gestionaStock } from "@/lib/limpieza";
 import { NavLimpieza } from "@/components/limpieza/NavLimpieza";
 import { StockLimpieza, type CategoriaStock } from "@/components/limpieza/StockLimpieza";
 import { iconoCategoria } from "@/lib/limpieza-iconos";
@@ -71,7 +71,7 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
             </form>
           )}
           <Link href={`/limpieza/pedidos?sede=${sede.id}`} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Pedido del mes</Link>
-          <Link href={`/limpieza/factura?sede=${sede.id}`} className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100">Cargar factura</Link>
+          {gestionaStock(user) && <Link href={`/limpieza/factura?sede=${sede.id}`} className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100">Cargar factura</Link>}
         </div>
       </div>
 
@@ -96,10 +96,10 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
       {data.length === 0 ? (
         <div className="space-y-3 rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
           <p>Todavía no hay productos cargados.</p>
-          <StockLimpieza categorias={[]} locationId={sede.id} todasCategorias={categorias.map((c) => ({ id: c.id, name: c.name }))} />
+          <StockLimpieza categorias={[]} locationId={sede.id} todasCategorias={categorias.map((c) => ({ id: c.id, name: c.name }))} gestiona={gestionaStock(user)} />
         </div>
       ) : (
-        <StockLimpieza categorias={data} locationId={sede.id} todasCategorias={categorias.map((c) => ({ id: c.id, name: c.name }))} />
+        <StockLimpieza categorias={data} locationId={sede.id} todasCategorias={categorias.map((c) => ({ id: c.id, name: c.name }))} gestiona={gestionaStock(user)} />
       )}
     </main>
   );

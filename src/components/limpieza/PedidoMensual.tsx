@@ -64,7 +64,7 @@ export function PedidoMensual({ month, locationId, categorias, todasCategorias, 
         )}
       </div>
 
-      {editable && (
+      {editable && compras && (
         <NuevoProductoInline
           categorias={todasCategorias}
           onCreated={(p) => { setNuevos((n) => [...n, p]); setQty((s) => ({ ...s, [p.id]: 1 })); }}

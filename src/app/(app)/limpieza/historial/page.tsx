@@ -13,22 +13,26 @@ export default async function HistorialPage({ searchParams }: { searchParams: Pr
   const user = await requirePermission("VER_LIMPIEZA");
   const sp = await searchParams;
   const sedes = await sedesVisibles(user);
-  const sede = sedes.find((s) => s.id === sp.sede) ?? sedes.find((s) => s.id === user.locationId) ?? sedes[0];
+  // Compras/gerencia pueden ver todas las sedes juntas (sede=todas); el personal de limpieza, sólo la suya.
+  const todas = sp.sede === "todas" && esCompras(user);
+  const sede = todas ? undefined : (sedes.find((s) => s.id === sp.sede) ?? sedes.find((s) => s.id === user.locationId) ?? (esCompras(user) ? undefined : sedes[0]));
+  const verTodas = todas || (!sede && esCompras(user));
+  const idsVisibles = sedes.map((s) => s.id);
+  const filtroSede = verTodas ? { locationId: { in: idsVisibles } } : sede ? { locationId: sede.id } : { locationId: "" };
   const tab = sp.tab === "cambios" ? "cambios" : "movimientos";
   const cambios = tab === "cambios"
     ? await prisma.cleaningAudit.findMany({
-        where: sede && !esCompras(user) ? { OR: [{ locationId: sede.id }, { locationId: null }] } : sede ? { OR: [{ locationId: sede.id }, { locationId: null }] } : {},
+        where: verTodas ? {} : { OR: [filtroSede, { locationId: null }] },
         orderBy: { createdAt: "desc" }, take: 300, include: { user: { select: { name: true } } },
       })
     : [];
-  const moves = sede
-    ? await prisma.cleaningMovement.findMany({
-        where: { locationId: sede.id },
-        orderBy: { createdAt: "desc" },
-        take: 300,
-        include: { product: { include: { category: true } }, user: { select: { name: true } } },
-      })
-    : [];
+  const moves = await prisma.cleaningMovement.findMany({
+    where: filtroSede,
+    orderBy: { createdAt: "desc" },
+    take: 300,
+    include: { product: { include: { category: true } }, user: { select: { name: true } }, location: { select: { name: true } } },
+  });
+  const sedeQ = verTodas ? "todas" : (sede?.id ?? "");
   const hace24h = Date.now() - 24 * 3600 * 1000;
   return (
     <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
@@ -36,11 +40,21 @@ export default async function HistorialPage({ searchParams }: { searchParams: Pr
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">Historial</h1>
-          <p className="text-sm text-gray-500">{sede?.name ?? "—"}</p>
+          <p className="text-sm text-gray-500">{verTodas ? "Todas las sedes" : sede?.name ?? "—"} · últimos {tab === "cambios" ? cambios.length : moves.length}</p>
         </div>
-        <div className="flex items-center gap-2 text-sm">
-          <Link href={`/limpieza/historial?sede=${sede?.id ?? ""}`} className={`rounded-full px-3 py-1.5 ${tab === "movimientos" ? "bg-gray-900 text-white" : "border bg-white hover:bg-gray-50"}`}>Movimientos de stock</Link>
-          <Link href={`/limpieza/historial?sede=${sede?.id ?? ""}&tab=cambios`} className={`rounded-full px-3 py-1.5 ${tab === "cambios" ? "bg-gray-900 text-white" : "border bg-white hover:bg-gray-50"}`}>Cambios (productos, pedidos, anulaciones)</Link>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {sedes.length > 1 && (
+            <form className="flex items-center gap-2">
+              <input type="hidden" name="tab" value={tab} />
+              <select name="sede" defaultValue={sedeQ} className="rounded-lg border border-gray-300 px-3 py-1.5">
+                {esCompras(user) && <option value="todas">Todas las sedes</option>}
+                {sedes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+              <button className="rounded-lg border px-3 py-1.5 hover:bg-gray-50">Ver</button>
+            </form>
+          )}
+          <Link href={`/limpieza/historial?sede=${sedeQ}`} className={`rounded-full px-3 py-1.5 ${tab === "movimientos" ? "bg-gray-900 text-white" : "border bg-white hover:bg-gray-50"}`}>Movimientos de stock</Link>
+          <Link href={`/limpieza/historial?sede=${sedeQ}&tab=cambios`} className={`rounded-full px-3 py-1.5 ${tab === "cambios" ? "bg-gray-900 text-white" : "border bg-white hover:bg-gray-50"}`}>Cambios</Link>
         </div>
       </div>
       {tab === "cambios" && (
@@ -66,13 +80,14 @@ export default async function HistorialPage({ searchParams }: { searchParams: Pr
       {tab === "movimientos" && <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-100 text-xs font-semibold uppercase text-gray-600">
-            <tr><th className="p-3">Fecha</th><th className="p-3">Producto</th><th className="p-3">Movimiento</th><th className="p-3 text-right">Cantidad</th><th className="p-3">Quién</th><th className="p-3">Nota</th><th className="p-3"></th></tr>
+            <tr><th className="p-3">Fecha</th>{verTodas && <th className="p-3">Sede</th>}<th className="p-3">Producto</th><th className="p-3">Movimiento</th><th className="p-3 text-right">Cantidad</th><th className="p-3">Quién</th><th className="p-3">Nota</th><th className="p-3"></th></tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {moves.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-gray-400">Sin movimientos todavía.</td></tr>}
+            {moves.length === 0 && <tr><td colSpan={8} className="p-8 text-center text-gray-400">Sin movimientos todavía.</td></tr>}
             {moves.map((m) => (
               <tr key={m.id}>
                 <td className="whitespace-nowrap p-3 text-gray-600">{fmtDateTime(m.createdAt)}</td>
+                {verTodas && <td className="p-3 font-medium text-gray-700">{m.location.name}</td>}
                 <td className="p-3"><div className="font-medium">{m.product.name}{m.product.brand && <span className="text-gray-500"> · {m.product.brand}</span>}</div><div className="text-xs text-gray-500">{m.product.category.name}</div></td>
                 <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${MOVIMIENTOS[m.type].color}`}>{MOVIMIENTOS[m.type].label}</span></td>
                 <td className="p-3 text-right font-semibold tabular-nums">{m.type === "AJUSTE" && m.quantity > 0 ? "+" : ""}{m.quantity}</td>

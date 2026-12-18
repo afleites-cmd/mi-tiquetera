@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
-import { assertLimpieza, auditar } from "@/lib/limpieza";
+import { assertLimpieza, auditar, assertGestionaStock } from "@/lib/limpieza";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -14,12 +14,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  // Alta: sólo compras/gerencia/admin
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   const parsed = z.object({ name: z.string().trim().min(2).max(60) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Escribí el nombre de la categoría" }, { status: 400 });
   try {
     assertLimpieza(user);
+    assertGestionaStock(user);
     const exists = await prisma.cleaningCategory.findFirst({ where: { name: { equals: parsed.data.name, mode: "insensitive" } } });
     if (exists) throw new HttpError(409, "Esa categoría ya existe");
     const last = await prisma.cleaningCategory.findFirst({ where: { order: { lt: 99 } }, orderBy: { order: "desc" } });

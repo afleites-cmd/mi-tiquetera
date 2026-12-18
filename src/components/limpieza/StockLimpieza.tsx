@@ -16,7 +16,8 @@ const ACCIONES: { type: CleaningMoveType; label: string; help: string; cls: stri
 ];
 
 /** Stock por categoría con las tres etapas: Inventario → En uso → Terminado. */
-export function StockLimpieza({ categorias, locationId, todasCategorias }: { categorias: CategoriaStock[]; locationId: string; todasCategorias: { id: string; name: string }[] }) {
+export function StockLimpieza({ categorias, locationId, todasCategorias, gestiona }: { categorias: CategoriaStock[]; locationId: string; todasCategorias: { id: string; name: string }[]; gestiona: boolean }) {
+  const acciones = gestiona ? ACCIONES : ACCIONES.filter((a) => a.type === "A_USO" || a.type === "TERMINADO");
   const router = useRouter();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<{ productId: string; type: CleaningMoveType } | null>(null);
@@ -56,7 +57,11 @@ export function StockLimpieza({ categorias, locationId, todasCategorias }: { cat
       <div className="flex flex-wrap items-start gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto, marca o categoría…" className="min-w-[14rem] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
       </div>
-      <NuevoProductoInline categorias={todasCategorias} label="+ Agregar producto que no está en la lista" />
+      {gestiona ? (
+        <NuevoProductoInline categorias={todasCategorias} label="+ Agregar producto que no está en la lista" />
+      ) : (
+        <p className="text-xs text-gray-500">Acá marcás lo que abrís (<strong>Pasar a uso</strong>) y lo que se acaba (<strong>Terminado</strong>). Lo que llega se carga solo cuando compras entrega tu pedido del mes; si falta algo, pedilo en <a href={`/limpieza/pedidos?sede=${locationId}`} className="underline">Pedido del mes</a>.</p>
+      )}
       {visibles.length === 0 && <p className="text-sm text-gray-500">Nada coincide con la búsqueda.</p>}
       {visibles.map((c) => {
         const cerrada = colapsadas.has(c.id) && !filtro;
@@ -88,7 +93,7 @@ export function StockLimpieza({ categorias, locationId, todasCategorias }: { cat
                           <div className="rounded-lg bg-gray-100 py-1"><div className="text-lg font-bold leading-tight text-gray-800">{p.terminadosMes}</div><div className="text-[10px] uppercase text-gray-600">Terminados (mes)</div></div>
                         </div>
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          {ACCIONES.map((a) => (
+                          {acciones.map((a) => (
                             <button key={a.type} type="button" title={a.help} onClick={() => abrir(p.id, a.type, p)}
                               disabled={(a.type === "A_USO" && p.inventory === 0) || (a.type === "TERMINADO" && p.inUse === 0)}
                               className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${a.cls} ${open?.productId === p.id && open.type === a.type ? "ring-2 ring-offset-1 ring-gray-400" : ""}`}>
