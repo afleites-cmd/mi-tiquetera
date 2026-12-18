@@ -15,7 +15,6 @@
     "db:deploy": "node scripts/migrate.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
     "@prisma/adapter-pg": "6.19.3",
     "@prisma/client": "6.19.3",
     "@vercel/blob": "^2.8.2",

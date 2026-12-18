@@ -1,6 +1,21 @@
 // OCR básico en el navegador (tesseract.js) + emparejado heurístico con el catálogo.
-// Es la alternativa gratuita a la lectura con IA: menos precisa, pero no necesita clave.
-import type { FacturaLeida, RenglonLeido } from "./leer-factura";
+// Corre todo en el dispositivo del usuario: no usa servicios externos ni claves.
+export interface RenglonLeido {
+  descripcion: string;
+  cantidad: number;
+  precioUnitario: number | null;
+  total: number | null;
+  /** id del producto del catálogo que mejor coincide, o null */
+  productoId: string | null;
+  confianza: "alta" | "media" | "baja";
+}
+export interface FacturaLeida {
+  proveedor: string | null;
+  fecha: string | null;
+  numero: string | null;
+  total: number | null;
+  renglones: RenglonLeido[];
+}
 
 export interface ProductoMatch { id: string; nombre: string; categoria: string; presentacion: string | null; marca: string | null }
 
