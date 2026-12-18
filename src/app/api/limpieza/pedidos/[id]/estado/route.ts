@@ -7,7 +7,7 @@ import { CleaningOrderStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
-import { assertLimpieza, assertSede, esCompras, labelMes } from "@/lib/limpieza";
+import { assertLimpieza, assertSede, esCompras, labelMes, auditar, ESTADOS_PEDIDO } from "@/lib/limpieza";
 
 const schema = z.object({
   status: z.nativeEnum(CleaningOrderStatus),
@@ -28,6 +28,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (!o) throw new HttpError(404, "Pedido no encontrado");
       await assertSede(user, o.locationId);
       const compras = esCompras(user);
+      await auditar(tx, { entity: "pedido", entityId: o.id, action: "estado", summary: `Pedido ${labelMes(o.month)}: ${ESTADOS_PEDIDO[o.status].label} → ${ESTADOS_PEDIDO[d.status].label}${d.status === "ENTREGADO" && d.delivered?.length ? " (cantidades ajustadas)" : ""}`, before: { status: o.status }, after: { status: d.status, delivered: d.delivered }, locationId: o.locationId, userId: user.id });
       if (d.status === "ENVIADO") {
         if (o.status !== "BORRADOR") throw new HttpError(409, "Sólo se envía un borrador");
         if (o.items.length === 0) throw new HttpError(400, "El pedido está vacío");

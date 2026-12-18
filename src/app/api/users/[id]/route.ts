@@ -33,6 +33,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         throw new HttpError(409, "No podés desactivarte ni quitarte la administración de usuarios a vos mismo");
       }
     }
+    const actual = await prisma.user.findUnique({ where: { id }, select: { role: true, locationId: true } });
+    if (!actual) throw new HttpError(404, "Usuario no encontrado");
+    const rolFinal = d.role ?? actual.role;
+    const sedeFinal = d.locationId === undefined ? actual.locationId : d.locationId;
+    if (rolFinal === "LIMPIEZA" && !sedeFinal) throw new HttpError(400, "El personal de limpieza tiene que tener una sede asignada");
     // Cambiar el rol vuelve los permisos a los del rol nuevo (salvo que se manden explícitos).
     const data = { ...d, ...(d.role && !d.permissions ? { permissions: ROLE_DEFAULTS[d.role] } : {}) };
     const updated = await prisma.user.update({

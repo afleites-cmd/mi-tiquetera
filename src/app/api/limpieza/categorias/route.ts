@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
-import { assertLimpieza } from "@/lib/limpieza";
+import { assertLimpieza, auditar } from "@/lib/limpieza";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -24,6 +24,7 @@ export async function POST(req: Request) {
     if (exists) throw new HttpError(409, "Esa categoría ya existe");
     const last = await prisma.cleaningCategory.findFirst({ where: { order: { lt: 99 } }, orderBy: { order: "desc" } });
     const c = await prisma.cleaningCategory.create({ data: { name: parsed.data.name, order: (last?.order ?? 0) + 1 } });
+    await auditar(prisma, { entity: "categoria", entityId: c.id, action: "alta", summary: `Nueva categoría: ${c.name}`, after: c, userId: user.id });
     return NextResponse.json(c, { status: 201 });
   } catch (err) {
     if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });

@@ -17,7 +17,8 @@ const schema = z
     role: z.nativeEnum(Role),
     locationId: z.string().uuid().nullable().optional(),
   })
-  .refine((d) => d.email || d.dni, { message: "Cargá un email o un DNI" });
+  .refine((d) => d.email || d.dni, { message: "Cargá un email o un DNI" })
+  .refine((d) => d.role !== "LIMPIEZA" || !!d.locationId, { message: "El personal de limpieza tiene que tener una sede asignada" });
 
 export async function GET() {
   const user = await getSessionUser();
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Datos inválidos", details: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Datos inválidos", details: parsed.error.flatten() }, { status: 400 });
 
   try {
     assertCan(user, "ADMINISTRAR_USUARIOS");

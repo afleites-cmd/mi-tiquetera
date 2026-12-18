@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { CleaningMoveType } from "@/generated/prisma/enums";
 
 export interface ProductoStock { id: string; name: string; brand: string | null; presentation: string | null; photoUrl: string | null; inventory: number; inUse: number; terminadosMes: number }
-export interface CategoriaStock { id: string; name: string; products: ProductoStock[] }
+export interface CategoriaStock { id: string; name: string; icon: string; products: ProductoStock[] }
 
 const ACCIONES: { type: CleaningMoveType; label: string; help: string; cls: string }[] = [
   { type: "INGRESO", label: "+ Ingreso", help: "Llegó mercadería al depósito", cls: "bg-blue-600 text-white hover:bg-blue-700" },
@@ -72,7 +72,8 @@ export function StockLimpieza({ categorias, locationId }: { categorias: Categori
                         // eslint-disable-next-line @next/next/no-img-element
                         <a href={p.photoUrl} target="_blank" rel="noreferrer" className="shrink-0"><img src={p.photoUrl} alt="" className="h-16 w-16 rounded-lg border object-cover" /></a>
                       ) : (
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-gray-300 text-xs text-gray-400">sin foto</div>
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={c.icon} alt="" title="Sin foto propia: ícono de la categoría" className="h-16 w-16 shrink-0 rounded-lg" />
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="font-medium text-gray-900">{p.name}{p.brand && <span className="text-gray-500"> · {p.brand}</span>}</div>

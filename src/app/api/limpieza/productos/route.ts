@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
-import { assertLimpieza } from "@/lib/limpieza";
+import { assertLimpieza, auditar } from "@/lib/limpieza";
 
 const schema = z.object({
   categoryId: z.string().uuid(),
@@ -24,6 +24,7 @@ export async function POST(req: Request) {
     const cat = await prisma.cleaningCategory.findUnique({ where: { id: parsed.data.categoryId } });
     if (!cat) throw new HttpError(404, "Categoría no encontrada");
     const p = await prisma.cleaningProduct.create({ data: { ...parsed.data, brand: parsed.data.brand || null, presentation: parsed.data.presentation || null, photoUrl: parsed.data.photoUrl ?? null } });
+    await auditar(prisma, { entity: "producto", entityId: p.id, action: "alta", summary: `Alta de producto: ${p.name} (${cat.name})`, after: p, userId: user.id });
     return NextResponse.json(p, { status: 201 });
   } catch (err) {
     if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });

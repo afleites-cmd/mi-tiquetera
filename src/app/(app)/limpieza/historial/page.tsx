@@ -1,18 +1,25 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { sedesVisibles, MOVIMIENTOS } from "@/lib/limpieza";
+import { sedesVisibles, MOVIMIENTOS, esCompras } from "@/lib/limpieza";
 import { fmtDateTime } from "@/lib/format";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
 import { isAdmin } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
-export default async function HistorialPage({ searchParams }: { searchParams: Promise<{ sede?: string }> }) {
+export default async function HistorialPage({ searchParams }: { searchParams: Promise<{ sede?: string; tab?: string }> }) {
   const user = await requirePermission("VER_LIMPIEZA");
   const sp = await searchParams;
   const sedes = await sedesVisibles(user);
   const sede = sedes.find((s) => s.id === sp.sede) ?? sedes.find((s) => s.id === user.locationId) ?? sedes[0];
+  const tab = sp.tab === "cambios" ? "cambios" : "movimientos";
+  const cambios = tab === "cambios"
+    ? await prisma.cleaningAudit.findMany({
+        where: sede && !esCompras(user) ? { OR: [{ locationId: sede.id }, { locationId: null }] } : sede ? { OR: [{ locationId: sede.id }, { locationId: null }] } : {},
+        orderBy: { createdAt: "desc" }, take: 300, include: { user: { select: { name: true } } },
+      })
+    : [];
   const moves = sede
     ? await prisma.cleaningMovement.findMany({
         where: { locationId: sede.id },
@@ -26,12 +33,36 @@ export default async function HistorialPage({ searchParams }: { searchParams: Pr
     <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold">Historial de movimientos</h1>
-          <p className="text-sm text-gray-500">{sede?.name ?? "—"} · últimos {moves.length}</p>
+          <h1 className="text-2xl font-bold">Historial</h1>
+          <p className="text-sm text-gray-500">{sede?.name ?? "—"}</p>
         </div>
-        <Link href={`/limpieza?sede=${sede?.id ?? ""}`} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">← Volver al stock</Link>
+        <div className="flex items-center gap-2 text-sm">
+          <Link href={`/limpieza/historial?sede=${sede?.id ?? ""}`} className={`rounded-full px-3 py-1.5 ${tab === "movimientos" ? "bg-gray-900 text-white" : "border bg-white hover:bg-gray-50"}`}>Movimientos de stock</Link>
+          <Link href={`/limpieza/historial?sede=${sede?.id ?? ""}&tab=cambios`} className={`rounded-full px-3 py-1.5 ${tab === "cambios" ? "bg-gray-900 text-white" : "border bg-white hover:bg-gray-50"}`}>Cambios (productos, pedidos, anulaciones)</Link>
+          <Link href={`/limpieza?sede=${sede?.id ?? ""}`} className="rounded-lg border px-3 py-2 hover:bg-gray-50">← Stock</Link>
+        </div>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+      {tab === "cambios" && (
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-gray-100 text-xs font-semibold uppercase text-gray-600">
+              <tr><th className="p-3">Fecha</th><th className="p-3">Qué</th><th className="p-3">Detalle</th><th className="p-3">Quién</th></tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {cambios.length === 0 && <tr><td colSpan={4} className="p-8 text-center text-gray-400">Sin cambios registrados.</td></tr>}
+              {cambios.map((c) => (
+                <tr key={c.id}>
+                  <td className="whitespace-nowrap p-3 text-gray-600">{fmtDateTime(c.createdAt)}</td>
+                  <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${c.action === "baja" || c.action === "anulacion" ? "bg-red-100 text-red-800" : c.action === "alta" ? "bg-emerald-100 text-emerald-800" : c.action === "estado" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>{c.entity} · {c.action}</span></td>
+                  <td className="p-3 text-gray-800">{c.summary}</td>
+                  <td className="p-3 text-gray-600">{c.user.name}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {tab === "movimientos" && <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-100 text-xs font-semibold uppercase text-gray-600">
             <tr><th className="p-3">Fecha</th><th className="p-3">Producto</th><th className="p-3">Movimiento</th><th className="p-3 text-right">Cantidad</th><th className="p-3">Quién</th><th className="p-3">Nota</th><th className="p-3"></th></tr>
@@ -55,7 +86,7 @@ export default async function HistorialPage({ searchParams }: { searchParams: Pr
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
     </main>
   );
 }

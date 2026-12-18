@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 import { sedesVisibles, inicioMes } from "@/lib/limpieza";
 import { StockLimpieza, type CategoriaStock } from "@/components/limpieza/StockLimpieza";
+import { iconoCategoria } from "@/lib/limpieza-iconos";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
     .map((c) => ({
       id: c.id,
       name: c.name,
+      icon: iconoCategoria(c.name),
       products: c.products.map((p) => ({
         id: p.id, name: p.name, brand: p.brand, presentation: p.presentation, photoUrl: p.photoUrl,
         inventory: p.stocks[0]?.inventory ?? 0, inUse: p.stocks[0]?.inUse ?? 0, terminadosMes: terminados.get(p.id) ?? 0,

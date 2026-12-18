@@ -7,7 +7,7 @@ import { AdjuntoInput } from "@/components/ui/AdjuntoInput";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
 
 interface Producto { id: string; name: string; brand: string | null; presentation: string | null; photoUrl: string | null; active: boolean; moves: number }
-interface Categoria { id: string; name: string; products: Producto[] }
+interface Categoria { id: string; name: string; icon: string; products: Producto[] }
 
 const input = "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm";
 
@@ -98,7 +98,10 @@ export function ProductosLimpieza({ categorias, admin }: { categorias: Categoria
                   {p.photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={p.photoUrl} alt="" className="h-12 w-12 rounded-lg border object-cover" />
-                  ) : <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed text-[10px] text-gray-400">sin foto</div>}
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.icon} alt="" title="Ícono de la categoría (sin foto propia)" className="h-12 w-12 rounded-lg opacity-80" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{p.name}{p.brand && <span className="text-gray-500"> · {p.brand}</span>}{!p.active && <span className="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-semibold uppercase">inactivo</span>}</div>
                     <div className="text-xs text-gray-500">{p.presentation ?? ""}{p.moves > 0 && <> · {p.moves} movimientos</>}</div>

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
 import { isAdmin } from "@/lib/permissions";
-import { assertLimpieza } from "@/lib/limpieza";
+import { assertLimpieza, auditar } from "@/lib/limpieza";
 import { deleteAttachment } from "@/lib/blob";
 
 const schema = z.object({
@@ -29,6 +29,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const prev = await prisma.cleaningProduct.findUnique({ where: { id } });
     if (!prev) throw new HttpError(404, "Producto no encontrado");
     const p = await prisma.cleaningProduct.update({ where: { id }, data: parsed.data });
+    const cambios = Object.keys(parsed.data).map((k) => ({ photoUrl: "foto", active: "activo", categoryId: "categoría", name: "nombre", brand: "marca", presentation: "presentación" } as Record<string, string>)[k] ?? k);
+    await auditar(prisma, { entity: "producto", entityId: id, action: "cambio", summary: `${prev.name}: cambió ${cambios.join(", ")}${parsed.data.active === false ? " (desactivado)" : parsed.data.active === true ? " (reactivado)" : ""}`, before: prev, after: p, userId: user.id });
     if (parsed.data.photoUrl !== undefined && prev.photoUrl && prev.photoUrl !== parsed.data.photoUrl) await deleteAttachment(prev.photoUrl);
     return NextResponse.json(p);
   } catch (err) {
@@ -48,6 +50,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     if (!p) throw new HttpError(404, "Producto no encontrado");
     if (p._count.moves > 0 && !isAdmin(user)) throw new HttpError(409, "El producto tiene movimientos: sólo se puede desactivar");
     await prisma.cleaningProduct.delete({ where: { id } });
+    await auditar(prisma, { entity: "producto", entityId: id, action: "baja", summary: `Producto eliminado: ${p.name}${p._count.moves ? ` (con ${p._count.moves} movimientos)` : ""}`, before: p, userId: user.id });
     if (p.photoUrl) await deleteAttachment(p.photoUrl);
     return NextResponse.json({ ok: true });
   } catch (err) {

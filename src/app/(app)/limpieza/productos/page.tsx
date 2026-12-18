@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 import { isAdmin } from "@/lib/permissions";
 import { ProductosLimpieza } from "@/components/limpieza/ProductosLimpieza";
+import { iconoCategoria } from "@/lib/limpieza-iconos";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export default async function ProductosPage() {
       </div>
       <ProductosLimpieza
         admin={isAdmin(user)}
-        categorias={categorias.map((c) => ({ id: c.id, name: c.name, products: c.products.map((p) => ({ id: p.id, name: p.name, brand: p.brand, presentation: p.presentation, photoUrl: p.photoUrl, active: p.active, moves: p._count.moves })) }))}
+        categorias={categorias.map((c) => ({ id: c.id, name: c.name, icon: iconoCategoria(c.name), products: c.products.map((p) => ({ id: p.id, name: p.name, brand: p.brand, presentation: p.presentation, photoUrl: p.photoUrl, active: p.active, moves: p._count.moves })) }))}
       />
     </main>
   );

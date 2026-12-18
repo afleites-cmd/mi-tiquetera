@@ -131,6 +131,7 @@ model User {
   statusChanges  StatusHistory[]
   cleaningMoves  CleaningMovement[]
   cleaningOrders CleaningOrder[]    @relation("CleaningOrderCreator")
+  cleaningAudits CleaningAudit[]
 }
 
 model Location {
@@ -418,4 +419,24 @@ model CleaningOrderItem {
   note      String?
 
   @@unique([orderId, productId])
+}
+
+/// Historial de cambios del módulo de limpieza (productos, categorías, pedidos, movimientos anulados).
+model CleaningAudit {
+  id         String   @id @default(uuid())
+  /// producto | categoria | pedido | movimiento
+  entity     String
+  entityId   String
+  /// alta | cambio | baja | estado | anulacion
+  action     String
+  summary    String
+  before     Json?
+  after      Json?
+  locationId String?
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
 }

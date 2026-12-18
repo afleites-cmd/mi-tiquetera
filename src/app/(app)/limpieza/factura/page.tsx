@@ -24,13 +24,15 @@ export default async function FacturaPage({ searchParams }: { searchParams: Prom
       </div>
       {!(iaConfigurada() || process.env.LEER_FACTURA_MOCK === "1") && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong>Falta configurar la clave de IA.</strong> El administrador tiene que cargar la variable <code>ANTHROPIC_API_KEY</code> en Vercel (Settings → Environment Variables) y redesplegar. Hasta entonces, los ingresos se cargan a mano desde el stock.
+          <strong>La lectura con IA no está configurada</strong> (falta <code>ANTHROPIC_API_KEY</code> en Vercel). Mientras tanto podés usar el <strong>OCR básico</strong>, que lee el texto de la foto en tu dispositivo.
         </div>
       )}
       <CargarFactura
         sedes={sedes.map((s) => ({ id: s.id, name: s.name }))}
         sedeInicial={sede?.id ?? ""}
         productos={productos.map((p) => ({ id: p.id, label: `${p.category.name} › ${p.name}${p.brand ? ` · ${p.brand}` : ""}${p.presentation ? ` (${p.presentation})` : ""}` }))}
+        catalogo={productos.map((p) => ({ id: p.id, nombre: p.name, categoria: p.category.name, presentacion: p.presentation, marca: p.brand }))}
+        iaDisponible={iaConfigurada() || process.env.LEER_FACTURA_MOCK === "1"}
       />
     </main>
   );

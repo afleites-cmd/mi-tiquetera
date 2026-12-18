@@ -1,4 +1,5 @@
 import type { SessionUser } from "./auth";
+import type { Prisma } from "@/generated/prisma/client";
 import { can, isAdmin } from "./permissions";
 import { HttpError } from "./tickets";
 import { prisma } from "./prisma";
@@ -56,4 +57,18 @@ export function mesActual(d = new Date()) {
 export function labelMes(m: string) {
   const [y, mm] = m.split("-").map(Number);
   return new Date(Date.UTC(y, mm - 1, 15)).toLocaleDateString("es-AR", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** Registra un cambio en el historial del módulo (dentro de la transacción si se pasa tx). */
+export async function auditar(
+  tx: Pick<Prisma.TransactionClient, "cleaningAudit">,
+  data: { entity: "producto" | "categoria" | "pedido" | "movimiento"; entityId: string; action: "alta" | "cambio" | "baja" | "estado" | "anulacion"; summary: string; before?: unknown; after?: unknown; locationId?: string | null; userId: string },
+) {
+  await tx.cleaningAudit.create({
+    data: {
+      entity: data.entity, entityId: data.entityId, action: data.action, summary: data.summary, locationId: data.locationId ?? null, userId: data.userId,
+      before: data.before === undefined ? undefined : (JSON.parse(JSON.stringify(data.before)) as Prisma.InputJsonValue),
+      after: data.after === undefined ? undefined : (JSON.parse(JSON.stringify(data.after)) as Prisma.InputJsonValue),
+    },
+  });
 }

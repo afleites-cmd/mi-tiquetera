@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
 import { isAdmin } from "@/lib/permissions";
-import { assertLimpieza, assertSede } from "@/lib/limpieza";
+import { assertLimpieza, assertSede, auditar, MOVIMIENTOS } from "@/lib/limpieza";
 
 const schema = z.object({
   productId: z.string().uuid(),
@@ -86,6 +86,8 @@ export async function DELETE(req: Request) {
       if (inventory < 0 || inUse < 0) throw new HttpError(409, "No se puede anular: el stock quedaría en negativo (hubo movimientos posteriores)");
       await tx.cleaningStock.update({ where: { id: stock.id }, data: { inventory, inUse } });
       await tx.cleaningMovement.delete({ where: { id: m.id } });
+      const prod = await tx.cleaningProduct.findUnique({ where: { id: m.productId } });
+      await auditar(tx, { entity: "movimiento", entityId: m.id, action: "anulacion", summary: `Anulado: ${MOVIMIENTOS[m.type].label} de ${m.quantity} × ${prod?.name ?? "producto"}`, before: m, locationId: m.locationId, userId: user.id });
     });
     return NextResponse.json({ ok: true });
   } catch (err) {
