@@ -14,7 +14,7 @@ const schema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   brand: z.string().trim().max(60).nullable().optional(),
   presentation: z.string().trim().max(60).nullable().optional(),
-  photoUrl: z.string().min(1).nullable().optional(),
+  photoUrl: z.string().min(1).refine((u) => /^https?:\/\//i.test(u) || u.startsWith("/uploads/"), "La dirección de la imagen tiene que empezar con http(s)://").nullable().optional(),
   active: z.boolean().optional(),
 });
 

@@ -24,6 +24,8 @@ export function ProductosLimpieza({ categorias, admin }: { categorias: Categoria
   const [error, setError] = useState<string | null>(null);
   const [fotoPara, setFotoPara] = useState<string | null>(null);
   const [fotoNueva, setFotoNueva] = useState<File | null>(null);
+  const [fotoUrl, setFotoUrl] = useState("");
+  const buscarFoto = (p: Producto) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent([p.name, p.brand, p.presentation].filter(Boolean).join(" "))}`;
 
   async function call(url: string, init: RequestInit) {
     const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
@@ -54,10 +56,12 @@ export function ProductosLimpieza({ categorias, admin }: { categorias: Categoria
   }
 
   async function cambiarFoto(id: string) {
-    if (!fotoNueva) return;
+    if (!fotoNueva && !fotoUrl.trim()) return;
     setBusy(id); setError(null);
-    try { const photoUrl = await uploadFile(fotoNueva); await patch(id, { photoUrl }); setFotoPara(null); setFotoNueva(null); }
-    catch (err) { setError((err as Error).message); } finally { setBusy(null); }
+    try {
+      const photoUrl = fotoNueva ? await uploadFile(fotoNueva) : fotoUrl.trim();
+      await patch(id, { photoUrl }); setFotoPara(null); setFotoNueva(null); setFotoUrl("");
+    } catch (err) { setError((err as Error).message); } finally { setBusy(null); }
   }
 
   return (
@@ -108,13 +112,27 @@ export function ProductosLimpieza({ categorias, admin }: { categorias: Categoria
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {fotoPara === p.id ? (
-                      <div className="flex flex-wrap items-end gap-2">
-                        <AdjuntoInput label="Nueva foto" value={fotoNueva} onChange={setFotoNueva} />
-                        <button onClick={() => cambiarFoto(p.id)} disabled={!fotoNueva || busy === p.id} className="rounded-md bg-gray-900 px-3 py-1.5 text-xs text-white disabled:opacity-50">Guardar</button>
-                        <button onClick={() => { setFotoPara(null); setFotoNueva(null); }} className="rounded-md border px-3 py-1.5 text-xs">Cancelar</button>
+                      <div className="w-full space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3 sm:w-auto">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <a href={buscarFoto(p)} target="_blank" rel="noreferrer" className="rounded-md bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">🔍 Buscar foto en internet</a>
+                          <span className="text-gray-500">Abrí la imagen que te guste, copiá su dirección (clic derecho → "Copiar dirección de la imagen") y pegala acá, o descargala y subila.</span>
+                        </div>
+                        <div className="flex flex-wrap items-end gap-2">
+                          <label className="min-w-[16rem] flex-1 text-xs"><span className="mb-0.5 block text-gray-600">Dirección de la imagen</span><input value={fotoUrl} onChange={(e) => setFotoUrl(e.target.value)} placeholder="https://…/imagen.jpg" className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" /></label>
+                          <span className="pb-2 text-xs text-gray-400">o</span>
+                          <AdjuntoInput label="Subir foto" allowPdf={false} value={fotoNueva} onChange={setFotoNueva} />
+                        </div>
+                        {fotoUrl.trim() && /^https?:\/\//i.test(fotoUrl.trim()) && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={fotoUrl.trim()} alt="vista previa" className="h-20 w-20 rounded-lg border object-cover" />
+                        )}
+                        <div className="flex gap-2">
+                          <button onClick={() => cambiarFoto(p.id)} disabled={(!fotoNueva && !fotoUrl.trim()) || busy === p.id} className="rounded-md bg-gray-900 px-3 py-1.5 text-xs text-white disabled:opacity-50">Guardar foto</button>
+                          <button onClick={() => { setFotoPara(null); setFotoNueva(null); setFotoUrl(""); }} className="rounded-md border bg-white px-3 py-1.5 text-xs">Cancelar</button>
+                        </div>
                       </div>
                     ) : (
-                      <button onClick={() => setFotoPara(p.id)} className="rounded-lg border px-3 py-1 text-xs hover:bg-gray-50">{p.photoUrl ? "Cambiar foto" : "Agregar foto"}</button>
+                      <button onClick={() => { setFotoPara(p.id); setFotoUrl(""); }} className="rounded-lg border px-3 py-1 text-xs hover:bg-gray-50">{p.photoUrl ? "Cambiar foto" : "Agregar foto"}</button>
                     )}
                     <button onClick={() => patch(p.id, { active: !p.active })} disabled={busy === p.id} className="rounded-lg border px-3 py-1 text-xs hover:bg-gray-50 disabled:opacity-50">{p.active ? "Desactivar" : "Reactivar"}</button>
                     {(admin || p.moves === 0) && <BotonEliminar url={`/api/limpieza/productos/${p.id}`} confirm={`¿Eliminar "${p.name}"${p.moves ? ` y sus ${p.moves} movimientos` : ""}?`} className="px-3 py-1" />}
