@@ -17,7 +17,7 @@ export default async function FacturaPage({ searchParams }: { searchParams: Prom
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">Cargar factura (OCR)</h1>
-          <p className="text-sm text-gray-500">Sacale una foto a la factura o remito: el sistema lee los productos y las cantidades, vos confirmás y entran al inventario.</p>
+          <p className="text-sm text-gray-500">Sacale una foto a la factura o remito, o subí el PDF: el sistema lee los productos y las cantidades, vos confirmás y entran al inventario.</p>
         </div>
         <Link href={`/limpieza?sede=${sede?.id ?? ""}`} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">← Stock</Link>
       </div>

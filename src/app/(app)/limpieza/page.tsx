@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { sedesVisibles, inicioMes } from "@/lib/limpieza";
+import { sedesVisibles, inicioMes, esCompras, labelMes } from "@/lib/limpieza";
 import { StockLimpieza, type CategoriaStock } from "@/components/limpieza/StockLimpieza";
 import { iconoCategoria } from "@/lib/limpieza-iconos";
 
@@ -47,6 +47,9 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
     }))
     .filter((c) => c.products.length > 0);
 
+  const pendientesCompras = esCompras(user)
+    ? await prisma.cleaningOrder.findMany({ where: { status: { in: ["ENVIADO", "COMPRADO"] } }, include: { location: true }, orderBy: [{ month: "desc" }, { location: { name: "asc" } }] })
+    : [];
   const totales = data.flatMap((c) => c.products).reduce((a, p) => ({ inv: a.inv + p.inventory, uso: a.uso + p.inUse, fin: a.fin + p.terminadosMes }), { inv: 0, uso: 0, fin: 0 });
 
   return (
@@ -72,6 +75,18 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
+      {pendientesCompras.length > 0 && (
+        <div className="rounded-xl border border-blue-300 bg-blue-50 p-4 text-sm text-blue-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong>Pedidos para compras: {pendientesCompras.filter((o) => o.status === "ENVIADO").length} enviados · {pendientesCompras.filter((o) => o.status === "COMPRADO").length} comprados sin entregar</strong>
+            <Link href={`/limpieza/pedidos/consolidado?m=${pendientesCompras[0].month}`} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">Ver consolidado</Link>
+          </div>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            {pendientesCompras.map((o) => <li key={o.id}><Link href={`/limpieza/pedidos?sede=${o.locationId}&m=${o.month}`} className="hover:underline">{o.location.name} · <span className="capitalize">{labelMes(o.month)}</span> · {o.status === "ENVIADO" ? "enviado" : "comprado"}</Link></li>)}
+          </ul>
+        </div>
+      )}
+
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 sm:p-4"><div className="text-xs font-semibold uppercase text-blue-700">Inventario</div><div className="text-2xl font-bold text-blue-900">{totales.inv}</div><div className="text-xs text-blue-700">unidades en depósito</div></div>
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4"><div className="text-xs font-semibold uppercase text-amber-700">En uso</div><div className="text-2xl font-bold text-amber-900">{totales.uso}</div><div className="text-xs text-amber-700">abiertos / en servicio</div></div>
@@ -79,11 +94,12 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
       </div>
 
       {data.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
-          Todavía no hay productos cargados. <Link href="/limpieza/productos" className="text-blue-700 underline">Cargá el primero</Link> (categoría, nombre, marca y foto).
+        <div className="space-y-3 rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
+          <p>Todavía no hay productos cargados.</p>
+          <StockLimpieza categorias={[]} locationId={sede.id} todasCategorias={categorias.map((c) => ({ id: c.id, name: c.name }))} />
         </div>
       ) : (
-        <StockLimpieza categorias={data} locationId={sede.id} />
+        <StockLimpieza categorias={data} locationId={sede.id} todasCategorias={categorias.map((c) => ({ id: c.id, name: c.name }))} />
       )}
     </main>
   );

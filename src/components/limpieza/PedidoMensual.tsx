@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CleaningOrderStatus } from "@/generated/prisma/enums";
+import { NuevoProductoInline } from "./NuevoProductoInline";
 
 interface Prod { id: string; name: string; presentation: string | null; brand: string | null; quantity: number; note: string; ultimo: number; inventory: number; inUse: number }
 interface Cat { id: string; name: string; products: Prod[] }
 
 /** Planilla de pedido del mes: cantidades por producto, con el último pedido y el stock actual como referencia. */
-export function PedidoMensual({ month, locationId, categorias, pedido, ultimoMes, compras }: {
-  month: string; locationId: string; categorias: Cat[];
+export function PedidoMensual({ month, locationId, categorias, todasCategorias, pedido, ultimoMes, compras }: {
+  month: string; locationId: string; categorias: Cat[]; todasCategorias: { id: string; name: string }[];
   pedido: { id: string; status: CleaningOrderStatus; note: string | null } | null;
   ultimoMes: string | null; compras: boolean;
 }) {
@@ -20,6 +21,7 @@ export function PedidoMensual({ month, locationId, categorias, pedido, ultimoMes
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [nuevos, setNuevos] = useState<{ id: string; name: string; categoryId: string }[]>([]);
 
   const editable = !pedido || pedido.status === "BORRADOR" || pedido.status === "ENVIADO" || (compras && pedido.status === "COMPRADO");
   const total = Object.values(qty).reduce((a, b) => a + b, 0);
@@ -62,6 +64,21 @@ export function PedidoMensual({ month, locationId, categorias, pedido, ultimoMes
         )}
       </div>
 
+      {editable && (
+        <NuevoProductoInline
+          categorias={todasCategorias}
+          onCreated={(p) => { setNuevos((n) => [...n, p]); setQty((s) => ({ ...s, [p.id]: 1 })); }}
+        />
+      )}
+      {nuevos.length > 0 && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+          Agregados a este pedido: {nuevos.map((n) => (
+            <span key={n.id} className="mr-3 inline-flex items-center gap-1">{n.name}
+              <input type="number" min={0} value={qty[n.id] ?? 1} onChange={(e) => setQty((s) => ({ ...s, [n.id]: Math.max(0, Number(e.target.value) || 0) }))} className="h-7 w-14 rounded-md border border-gray-300 text-center text-xs" />
+            </span>
+          ))} <span className="text-xs text-emerald-700">(guardá para que queden en el pedido)</span>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-100 text-xs font-semibold uppercase text-gray-600">

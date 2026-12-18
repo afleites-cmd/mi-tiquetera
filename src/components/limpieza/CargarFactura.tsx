@@ -12,14 +12,33 @@ export function CargarFactura({ sedes, sedeInicial, productos, catalogo }: { sed
   const router = useRouter();
   const [progreso, setProgreso] = useState<string | null>(null);
 
-  /** OCR en el navegador con tesseract.js (español). Sólo imágenes. */
+  /** Convierte cada página del PDF en imagen (pdf.js) para pasarla por el OCR. */
+  async function paginasDePdf(f: File): Promise<HTMLCanvasElement[]> {
+    const pdfjs = await import("pdfjs-dist");
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+    const doc = await pdfjs.getDocument({ data: await f.arrayBuffer() }).promise;
+    const canvases: HTMLCanvasElement[] = [];
+    for (let i = 1; i <= Math.min(doc.numPages, 6); i++) {
+      setProgreso(`Preparando página ${i} de ${doc.numPages}…`);
+      const page = await doc.getPage(i);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise;
+      canvases.push(canvas);
+    }
+    return canvases;
+  }
+
+  /** OCR en el navegador con tesseract.js (español): fotos y PDF (página por página). */
   async function leerConOcr(f: File): Promise<FacturaLeida> {
-    if (f.type === "application/pdf") throw new Error("El OCR lee fotos: si tenés la factura en PDF, sacale una captura de pantalla y subí la imagen.");
+    const fuentes: (File | HTMLCanvasElement)[] = f.type === "application/pdf" ? await paginasDePdf(f) : [f];
     const { createWorker } = await import("tesseract.js");
     const worker = await createWorker("spa", 1, { logger: (m: { status: string; progress: number }) => setProgreso(`${m.status === "recognizing text" ? "Leyendo" : "Preparando"}… ${Math.round((m.progress ?? 0) * 100)}%`) });
     try {
-      const { data } = await worker.recognize(f);
-      return parsearTextoFactura(data.text, catalogo);
+      let texto = "";
+      for (const src of fuentes) { const { data } = await worker.recognize(src); texto += data.text + "\n"; }
+      return parsearTextoFactura(texto, catalogo);
     } finally { await worker.terminate(); setProgreso(null); }
   }
   const [sede, setSede] = useState(sedeInicial);
@@ -64,8 +83,8 @@ export function CargarFactura({ sedes, sedeInicial, productos, catalogo }: { sed
         <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Sede que recibe la mercadería</span>
           <select value={sede} onChange={(e) => setSede(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" disabled={paso !== "subir"}>{sedes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         </label>
-        <div className="sm:col-span-2"><AdjuntoInput label="Factura o remito (foto)" allowPdf={false} value={file} onChange={(f) => { setFile(f); setLeida(null); setFilas([]); setPaso("subir"); setResumen(null); }} /></div>
-        <p className="text-xs text-gray-500 sm:col-span-2">La lectura se hace en tu dispositivo (OCR) y la app sugiere el producto del catálogo por palabras clave: revisá cada renglón antes de confirmar. Funciona mejor con facturas impresas, foto derecha, sin sombras y con buena luz. La primera vez descarga el motor de lectura (~15 MB).</p>
+        <div className="sm:col-span-2"><AdjuntoInput label="Factura o remito (foto o PDF)" value={file} onChange={(f) => { setFile(f); setLeida(null); setFilas([]); setPaso("subir"); setResumen(null); }} /></div>
+        <p className="text-xs text-gray-500 sm:col-span-2">La lectura se hace en tu dispositivo (OCR) y la app sugiere el producto del catálogo por palabras clave: revisá cada renglón antes de confirmar. Acepta fotos y PDF (hasta 6 páginas). Funciona mejor con facturas impresas, foto derecha, sin sombras y con buena luz. La primera vez descarga el motor de lectura (~15 MB).</p>
         <div className="flex items-center gap-3 sm:col-span-2">
           <button onClick={leer} disabled={!file || paso === "leyendo"} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{paso === "leyendo" && !leida ? "Leyendo la factura…" : "Leer factura"}</button>
           {paso === "leyendo" && <span className="text-sm text-gray-500">{progreso ?? "Esto tarda unos segundos."}</span>}

@@ -35,6 +35,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       })),
     }))
     .filter((c) => c.products.length > 0);
+  const todasCategorias = categorias.map((c) => ({ id: c.id, name: c.name }));
 
   // meses navegables: actual, siguiente y anteriores con pedidos
   const [y, m] = month.split("-").map(Number);
@@ -67,6 +68,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         month={month}
         locationId={sede.id}
         categorias={data}
+        todasCategorias={todasCategorias}
         pedido={pedido ? { id: pedido.id, status: pedido.status, note: pedido.note } : null}
         ultimoMes={ultimo?.month ?? null}
         compras={esCompras(user)}

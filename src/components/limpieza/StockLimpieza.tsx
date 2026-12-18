@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CleaningMoveType } from "@/generated/prisma/enums";
+import { NuevoProductoInline } from "./NuevoProductoInline";
 
 export interface ProductoStock { id: string; name: string; brand: string | null; presentation: string | null; photoUrl: string | null; inventory: number; inUse: number; terminadosMes: number }
 export interface CategoriaStock { id: string; name: string; icon: string; products: ProductoStock[] }
@@ -15,7 +16,7 @@ const ACCIONES: { type: CleaningMoveType; label: string; help: string; cls: stri
 ];
 
 /** Stock por categoría con las tres etapas: Inventario → En uso → Terminado. */
-export function StockLimpieza({ categorias, locationId }: { categorias: CategoriaStock[]; locationId: string }) {
+export function StockLimpieza({ categorias, locationId, todasCategorias }: { categorias: CategoriaStock[]; locationId: string; todasCategorias: { id: string; name: string }[] }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<{ productId: string; type: CleaningMoveType } | null>(null);
@@ -52,7 +53,10 @@ export function StockLimpieza({ categorias, locationId }: { categorias: Categori
 
   return (
     <div className="space-y-4">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto, marca o categoría…" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+      <div className="flex flex-wrap items-start gap-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto, marca o categoría…" className="min-w-[14rem] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+      </div>
+      <NuevoProductoInline categorias={todasCategorias} label="+ Agregar producto que no está en la lista" />
       {visibles.length === 0 && <p className="text-sm text-gray-500">Nada coincide con la búsqueda.</p>}
       {visibles.map((c) => {
         const cerrada = colapsadas.has(c.id) && !filtro;
