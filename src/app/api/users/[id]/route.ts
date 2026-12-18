@@ -12,6 +12,7 @@ const schema = z.object({
   active: z.boolean().optional(),
   name: z.string().trim().min(2).max(100).optional(),
   permissions: z.array(z.nativeEnum(Permission)).optional(),
+  locationId: z.string().uuid().nullable().optional(),
 });
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -37,7 +38,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const updated = await prisma.user.update({
       where: { id },
       data,
-      select: { id: true, name: true, email: true, role: true, permissions: true, active: true },
+      select: { id: true, name: true, email: true, dni: true, locationId: true, role: true, permissions: true, active: true },
     });
     return NextResponse.json(updated);
   } catch (err) {

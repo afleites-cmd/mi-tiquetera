@@ -1,0 +1,86 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/lib/auth";
+import { sedesVisibles, inicioMes } from "@/lib/limpieza";
+import { StockLimpieza, type CategoriaStock } from "@/components/limpieza/StockLimpieza";
+
+export const dynamic = "force-dynamic";
+
+export default async function LimpiezaPage({ searchParams }: { searchParams: Promise<{ sede?: string; q?: string }> }) {
+  const user = await requirePermission("VER_LIMPIEZA");
+  const sp = await searchParams;
+  const sedes = await sedesVisibles(user);
+  const sede = sedes.find((s) => s.id === sp.sede) ?? sedes.find((s) => s.id === user.locationId) ?? sedes[0];
+  if (!sede) {
+    return <main className="mx-auto max-w-5xl p-6"><p className="text-gray-600">No hay sedes cargadas.</p></main>;
+  }
+
+  const [categorias, terminadosMes] = await Promise.all([
+    prisma.cleaningCategory.findMany({
+      orderBy: [{ order: "asc" }, { name: "asc" }],
+      include: {
+        products: {
+          where: { active: true },
+          orderBy: [{ name: "asc" }, { brand: "asc" }],
+          include: { stocks: { where: { locationId: sede.id } } },
+        },
+      },
+    }),
+    prisma.cleaningMovement.groupBy({
+      by: ["productId"],
+      where: { locationId: sede.id, type: "TERMINADO", createdAt: { gte: inicioMes() } },
+      _sum: { quantity: true },
+    }),
+  ]);
+  const terminados = new Map(terminadosMes.map((t) => [t.productId, t._sum.quantity ?? 0]));
+
+  const data: CategoriaStock[] = categorias
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      products: c.products.map((p) => ({
+        id: p.id, name: p.name, brand: p.brand, presentation: p.presentation, photoUrl: p.photoUrl,
+        inventory: p.stocks[0]?.inventory ?? 0, inUse: p.stocks[0]?.inUse ?? 0, terminadosMes: terminados.get(p.id) ?? 0,
+      })),
+    }))
+    .filter((c) => c.products.length > 0);
+
+  const totales = data.flatMap((c) => c.products).reduce((a, p) => ({ inv: a.inv + p.inventory, uso: a.uso + p.inUse, fin: a.fin + p.terminadosMes }), { inv: 0, uso: 0, fin: 0 });
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Stock de limpieza</h1>
+          <p className="text-sm text-gray-500">{sede.name} · {new Date().toLocaleDateString("es-AR", { month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" })}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {sedes.length > 1 && (
+            <form className="flex items-center gap-2">
+              <select name="sede" defaultValue={sede.id} className="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                {sedes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+              <button className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Ver</button>
+            </form>
+          )}
+          <Link href="/limpieza/productos" className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Productos y categorías</Link>
+          <Link href={`/limpieza/historial?sede=${sede.id}`} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Historial</Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 sm:p-4"><div className="text-xs font-semibold uppercase text-blue-700">Inventario</div><div className="text-2xl font-bold text-blue-900">{totales.inv}</div><div className="text-xs text-blue-700">unidades en depósito</div></div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4"><div className="text-xs font-semibold uppercase text-amber-700">En uso</div><div className="text-2xl font-bold text-amber-900">{totales.uso}</div><div className="text-xs text-amber-700">abiertos / en servicio</div></div>
+        <div className="rounded-xl border border-gray-200 bg-gray-100 p-3 sm:p-4"><div className="text-xs font-semibold uppercase text-gray-600">Terminados</div><div className="text-2xl font-bold text-gray-800">{totales.fin}</div><div className="text-xs text-gray-600">este mes</div></div>
+      </div>
+
+      {data.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
+          Todavía no hay productos cargados. <Link href="/limpieza/productos" className="text-blue-700 underline">Cargá el primero</Link> (categoría, nombre, marca y foto).
+        </div>
+      ) : (
+        <StockLimpieza categorias={data} locationId={sede.id} />
+      )}
+    </main>
+  );
+}

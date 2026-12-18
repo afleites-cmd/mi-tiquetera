@@ -2,19 +2,21 @@ import type { Permission, Role } from "@/generated/prisma/client";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { can } from "@/lib/permissions";
+import { can, homeFor } from "@/lib/permissions";
 
 /**
  * Usuario autenticado de la request, tomado de la sesión (nunca del body).
  */
 export interface SessionUser {
   id: string;
-  email: string;
+  email: string | null;
+  dni: string | null;
   name: string;
   role: Role;
   permissions: Permission[];
   active: boolean;
   mustChangePassword: boolean;
+  locationId: string | null;
 }
 
 /**
@@ -27,7 +29,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!id) return null;
   const u = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, email: true, name: true, role: true, permissions: true, active: true, mustChangePassword: true },
+    select: { id: true, email: true, dni: true, name: true, role: true, permissions: true, active: true, mustChangePassword: true, locationId: true },
   });
   return u ?? null;
 }
@@ -46,7 +48,7 @@ export class UnauthorizedError extends Error {
 export async function requirePermission(perm: Permission): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  if (!can(user, perm)) redirect("/tickets?denied=1");
+  if (!can(user, perm)) redirect(homeFor(user) + "?denied=1");
   return user;
 }
 

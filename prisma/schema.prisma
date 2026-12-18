@@ -24,6 +24,7 @@ enum Role {
   GERENTE
   TESORERIA
   ADMINISTRADOR
+  LIMPIEZA
 }
 
 /// NUEVO -> EN_PRESUPUESTACION -> PENDIENTE_APROBACION -> AUTORIZADO -> PENDIENTE_PAGO -> FINALIZADO
@@ -86,6 +87,7 @@ enum Permission {
   CAMBIAR_URGENCIA
   VER_TODOS_LOS_TICKETS
   ADMINISTRAR_USUARIOS
+  VER_LIMPIEZA
 }
 
 enum QuoteStatus {
@@ -104,7 +106,10 @@ enum PaymentMethod {
 
 model User {
   id        String   @id @default(uuid())
-  email        String   @unique
+  /// Email (opcional para personal de limpieza, que ingresa con DNI).
+  email        String?  @unique
+  /// DNI, sin puntos: usuario alternativo para ingresar.
+  dni          String?  @unique
   name         String
   passwordHash String
   /// true tras alta o reseteo: obliga a cambiar la contraseña al ingresar.
@@ -112,6 +117,9 @@ model User {
   role         Role     @default(SOLICITANTE)
   permissions  Permission[] @default([])
   active       Boolean  @default(true)
+  /// Sede del usuario (personal de limpieza: sólo ve el stock de su sede).
+  locationId   String?
+  location     Location? @relation(fields: [locationId], references: [id])
   createdAt    DateTime @default(now())
 
   ticketsCreated Ticket[]        @relation("CreatedBy")
@@ -121,12 +129,16 @@ model User {
   payments       Payment[]
   advances       Advance[]
   statusChanges  StatusHistory[]
+  cleaningMoves  CleaningMovement[]
 }
 
 model Location {
   id      String   @id @default(uuid())
   name    String   @unique
   tickets Ticket[]
+  users   User[]
+  stocks  CleaningStock[]
+  cleaningMoves CleaningMovement[]
 }
 
 model Ticket {
@@ -290,4 +302,69 @@ model StatusHistory {
   createdAt  DateTime      @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+/// ---- Stock de limpieza ----
+
+/// Categoría de productos (Lavandina, Perfume de piso, Trapos…).
+model CleaningCategory {
+  id       String            @id @default(uuid())
+  name     String            @unique
+  order    Int               @default(0)
+  products CleaningProduct[]
+}
+
+/// Producto concreto dentro de una categoría (marca / presentación), con foto.
+model CleaningProduct {
+  id           String           @id @default(uuid())
+  categoryId   String
+  category     CleaningCategory @relation(fields: [categoryId], references: [id])
+  name         String
+  brand        String?
+  presentation String?
+  photoUrl     String?
+  active       Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  stocks       CleaningStock[]
+  moves        CleaningMovement[]
+
+  @@index([categoryId])
+}
+
+/// Existencias por producto y sede: en inventario (depósito) y en uso.
+model CleaningStock {
+  id         String          @id @default(uuid())
+  productId  String
+  product    CleaningProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location        @relation(fields: [locationId], references: [id])
+  inventory  Int             @default(0)
+  inUse      Int             @default(0)
+
+  @@unique([productId, locationId])
+}
+
+/// INGRESO: entra al inventario · A_USO: inventario → en uso · TERMINADO: en uso → terminado · AJUSTE: corrección.
+enum CleaningMoveType {
+  INGRESO
+  A_USO
+  TERMINADO
+  AJUSTE
+}
+
+model CleaningMovement {
+  id         String           @id @default(uuid())
+  productId  String
+  product    CleaningProduct  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location         @relation(fields: [locationId], references: [id])
+  type       CleaningMoveType
+  quantity   Int
+  note       String?
+  userId     String
+  user       User             @relation(fields: [userId], references: [id])
+  createdAt  DateTime         @default(now())
+
+  @@index([locationId, createdAt])
+  @@index([productId])
 }

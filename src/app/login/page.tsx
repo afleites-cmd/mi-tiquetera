@@ -15,7 +15,7 @@ export default async function LoginPage({
       await signIn("credentials", {
         email: formData.get("email"),
         password: formData.get("password"),
-        redirectTo: (formData.get("callbackUrl") as string) || "/tickets",
+        redirectTo: (formData.get("callbackUrl") as string) || "/",
       });
     } catch (err) {
       if (err instanceof AuthError) redirect("/login?error=1");
@@ -34,8 +34,8 @@ export default async function LoginPage({
         </div>
         <input type="hidden" name="callbackUrl" value={callbackUrl ?? ""} />
         <label className="block text-sm">
-          <span className="mb-1 block font-medium text-gray-700">Email</span>
-          <input name="email" type="email" required autoComplete="email" className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+          <span className="mb-1 block font-medium text-gray-700">Email o DNI</span>
+          <input name="email" type="text" required autoComplete="username" inputMode="email" className="w-full rounded-lg border border-gray-300 px-3 py-2" />
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium text-gray-700">Contraseña</span>
@@ -43,7 +43,7 @@ export default async function LoginPage({
         </label>
         {error && (
           <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error === "inactivo" ? "Tu usuario está desactivado. Consultá con el Gerente." : "Email o contraseña incorrectos."}
+            {error === "inactivo" ? "Tu usuario está desactivado. Consultá con el Gerente." : "Usuario o contraseña incorrectos."}
           </p>
         )}
         <button type="submit" className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">

@@ -8,7 +8,9 @@ import { PERMISSIONS, ROLE_DEFAULTS } from "@/lib/permissions";
 export interface UsuarioRow {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  dni: string | null;
+  locationId: string | null;
   role: Role;
   permissions: Permission[];
   active: boolean;
@@ -21,19 +23,23 @@ const ROLES: { value: Role; label: string }[] = [
   { value: "GERENTE", label: "Gerente" },
   { value: "TESORERIA", label: "Tesorería" },
   { value: "ADMINISTRADOR", label: "Administrador del sistema" },
+  { value: "LIMPIEZA", label: "Limpieza" },
 ];
 const roleLabel = (r: Role) => ROLES.find((x) => x.value === r)?.label ?? r;
 
 const input = "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200";
 
-export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId: string }) {
+export function PanelUsuarios({ usuarios, meId, sedes }: { usuarios: UsuarioRow[]; meId: string; sedes: { id: string; name: string }[] }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [dni, setDni] = useState("");
+  const [locationId, setLocationId] = useState("");
   const [role, setRole] = useState<Role>("SOLICITANTE");
+  const sedeNombre = (id: string | null) => sedes.find((s) => s.id === id)?.name ?? "";
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [provisoria, setProvisoria] = useState<{ email: string; name: string; provisoria: string } | null>(null);
+  const [provisoria, setProvisoria] = useState<{ email: string | null; dni: string | null; name: string; provisoria: string } | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [permsOpen, setPermsOpen] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ id: string; kind: "reset" | "role"; role?: Role } | null>(null);
@@ -50,9 +56,9 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
     setError(null);
     setBusy("crear");
     try {
-      const r = await call("/api/users", { method: "POST", body: JSON.stringify({ name, email, role }) });
+      const r = await call("/api/users", { method: "POST", body: JSON.stringify({ name, email: email || undefined, dni: dni || undefined, role, locationId: locationId || null }) });
       setProvisoria(r);
-      setName(""); setEmail(""); setRole("SOLICITANTE");
+      setName(""); setEmail(""); setDni(""); setLocationId(""); setRole("SOLICITANTE");
       router.refresh();
     } catch (err) { setError((err as Error).message); } finally { setBusy(null); }
   }
@@ -99,7 +105,7 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
             Pasale estos datos. Al ingresar, el sistema le va a pedir que elija una contraseña propia.
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <div className="rounded-lg bg-white px-3 py-2 text-sm"><span className="text-gray-500">Email: </span><span className="font-mono">{provisoria.email}</span></div>
+            <div className="rounded-lg bg-white px-3 py-2 text-sm"><span className="text-gray-500">{provisoria.email ? "Email: " : "DNI: "}</span><span className="font-mono">{provisoria.email ?? provisoria.dni}</span></div>
             <div className="rounded-lg bg-white px-3 py-2 text-sm"><span className="text-gray-500">Contraseña: </span><span className="font-mono text-lg font-bold tracking-wider">{provisoria.provisoria}</span></div>
           </div>
           <p className="mt-2 text-xs text-emerald-700">Esta contraseña se muestra una sola vez. Si la perdés, generá otra con "Nueva contraseña".</p>
@@ -109,17 +115,22 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
 
       <form onSubmit={crear} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <h2 className="mb-3 text-lg font-semibold">Nuevo usuario</h2>
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-3">
           <input required placeholder="Nombre y apellido" value={name} onChange={(e) => setName(e.target.value)} className={input} />
-          <input required type="email" placeholder="email@ejemplo.com" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
           <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={input}>
             {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
+          <select value={locationId} onChange={(e) => setLocationId(e.target.value)} className={input} title="Sede (obligatoria para Limpieza)" required={role === "LIMPIEZA"}>
+            <option value="">{role === "LIMPIEZA" ? "Sede de la persona…" : "Sede (opcional)"}</option>
+            {sedes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <input type="email" placeholder="email@ejemplo.com" value={email} onChange={(e) => setEmail(e.target.value)} className={input} required={role !== "LIMPIEZA" && !dni} />
+          <input inputMode="numeric" placeholder="DNI (sin puntos)" value={dni} onChange={(e) => setDni(e.target.value.replace(/\D/g, ""))} className={input} required={role === "LIMPIEZA" || !email} />
           <button type="submit" disabled={busy === "crear"} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
             {busy === "crear" ? "Creando…" : "Crear usuario"}
           </button>
         </div>
-        <p className="mt-2 text-xs text-gray-500">Se genera una contraseña provisoria automáticamente.</p>
+        <p className="mt-2 text-xs text-gray-500">Se genera una contraseña provisoria automáticamente. La persona ingresa con su email o con su DNI. El personal de limpieza sólo ve el stock de su sede.</p>
       </form>
 
       {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -129,7 +140,7 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
           <thead className="bg-gray-100 text-xs font-semibold uppercase text-gray-600">
             <tr>
               <th className="p-3">Nombre</th>
-              <th className="p-3">Email</th>
+              <th className="p-3">Email / DNI · Sede</th>
               <th className="p-3">Rol</th>
               <th className="p-3">Estado</th>
               <th className="p-3 text-right">Acciones</th>
@@ -163,7 +174,14 @@ export function PanelUsuarios({ usuarios, meId }: { usuarios: UsuarioRow[]; meId
                       </button>
                     )}
                   </td>
-                  <td className="p-3 text-gray-600">{u.email}</td>
+                  <td className="p-3 text-gray-600">
+                    <div>{u.email ?? <span className="font-mono">DNI {u.dni}</span>}</div>
+                    {u.email && u.dni && <div className="font-mono text-xs text-gray-400">DNI {u.dni}</div>}
+                    <select value={u.locationId ?? ""} onChange={(e) => patch(u.id, { locationId: (e.target.value || null) as never })} disabled={busy === u.id} className="mt-1 rounded-md border border-gray-200 px-1.5 py-0.5 text-xs text-gray-600" title="Sede">
+                      <option value="">Sin sede</option>
+                      {sedes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                  </td>
                   <td className="p-3">
                     <select
                       value={u.role}

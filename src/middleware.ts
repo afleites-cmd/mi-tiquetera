@@ -15,7 +15,7 @@ export default auth((req) => {
     return NextResponse.redirect(url);
   }
   if (req.auth && pathname === "/login") {
-    return NextResponse.redirect(new URL("/tickets", req.nextUrl.origin));
+    return NextResponse.redirect(new URL("/", req.nextUrl.origin));
   }
   // El layout lee x-pathname para forzar el cambio de contraseña provisoria.
   const reqHeaders = new Headers(req.headers);

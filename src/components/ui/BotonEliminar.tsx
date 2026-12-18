@@ -10,12 +10,15 @@ export function BotonEliminar({
   label = "Eliminar",
   redirectTo,
   className = "",
+  body,
 }: {
   url: string;
   confirm: string;
   label?: string;
   redirectTo?: string;
   className?: string;
+  /** Cuerpo JSON opcional para el DELETE (p. ej. { id }). */
+  body?: object;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -26,7 +29,7 @@ export function BotonEliminar({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(url, { method: "DELETE" });
+      const res = await fetch(url, { method: "DELETE", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "No se pudo eliminar.");
       setOpen(false);
       if (redirectTo) router.push(redirectTo);

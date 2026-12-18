@@ -11,6 +11,7 @@ export const PERMISSIONS: { key: Permission; label: string; hint: string }[] = [
   { key: "CAMBIAR_URGENCIA", label: "Cambiar urgencia", hint: "Modificar el semáforo de un ticket" },
   { key: "VER_TODOS_LOS_TICKETS", label: "Ver todos los tickets", hint: "Si no, sólo ve los que creó" },
   { key: "ADMINISTRAR_USUARIOS", label: "Administrar usuarios", hint: "Crear usuarios, roles, permisos y contraseñas" },
+  { key: "VER_LIMPIEZA", label: "Stock de limpieza", hint: "Ver y mover el stock de productos de limpieza" },
 ];
 
 export const ALL_PERMISSIONS: Permission[] = PERMISSIONS.map((p) => p.key);
@@ -18,7 +19,8 @@ export const ALL_PERMISSIONS: Permission[] = PERMISSIONS.map((p) => p.key);
 /** Tildes iniciales por rol. */
 export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   SOLICITANTE: ["CREAR_TICKETS"],
-  MANTENIMIENTO: ["CREAR_TICKETS", "CARGAR_PRESUPUESTOS", "CARGAR_FACTURAS", "CAMBIAR_URGENCIA", "VER_TODOS_LOS_TICKETS"],
+  MANTENIMIENTO: ["CREAR_TICKETS", "CARGAR_PRESUPUESTOS", "CARGAR_FACTURAS", "CAMBIAR_URGENCIA", "VER_TODOS_LOS_TICKETS", "VER_LIMPIEZA"],
+  LIMPIEZA: ["VER_LIMPIEZA"],
   TESORERIA: ["CREAR_TICKETS", "REGISTRAR_PAGOS", "VER_TESORERIA", "VER_TODOS_LOS_TICKETS"],
   GERENTE: ALL_PERMISSIONS,
   ADMINISTRADOR: ALL_PERMISSIONS,
@@ -35,6 +37,12 @@ export function can(user: HasPermissions, perm: Permission): boolean {
 /** Quien administra usuarios actúa como administrador general (puede eliminar cualquier cosa). */
 export function isAdmin(user: HasPermissions): boolean {
   return user.permissions.includes("ADMINISTRAR_USUARIOS");
+}
+
+/** Pantalla de inicio según permisos: el personal de limpieza va directo a su apartado. */
+export function homeFor(user: HasPermissions): string {
+  if (!can(user, "CREAR_TICKETS") && !can(user, "VER_TODOS_LOS_TICKETS") && can(user, "VER_LIMPIEZA")) return "/limpieza";
+  return "/tickets";
 }
 
 export function canAny(user: HasPermissions, perms: Permission[]): boolean {

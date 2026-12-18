@@ -9,11 +9,15 @@ import { HttpError, assertCan } from "@/lib/tickets";
 import { generarProvisoria, hashPassword } from "@/lib/passwords";
 import { ROLE_DEFAULTS } from "@/lib/permissions";
 
-const schema = z.object({
-  name: z.string().trim().min(2).max(100),
-  email: z.string().trim().toLowerCase().email(),
-  role: z.nativeEnum(Role),
-});
+const schema = z
+  .object({
+    name: z.string().trim().min(2).max(100),
+    email: z.string().trim().toLowerCase().email().optional().or(z.literal("")),
+    dni: z.string().trim().transform((s) => s.replace(/[.\s-]/g, "")).pipe(z.string().regex(/^\d{6,10}$/, "DNI inválido")).optional().or(z.literal("")),
+    role: z.nativeEnum(Role),
+    locationId: z.string().uuid().nullable().optional(),
+  })
+  .refine((d) => d.email || d.dni, { message: "Cargá un email o un DNI" });
 
 export async function GET() {
   const user = await getSessionUser();
@@ -21,7 +25,7 @@ export async function GET() {
   try {
     assertCan(user, "ADMINISTRAR_USUARIOS");
     const users = await prisma.user.findMany({
-      select: { id: true, name: true, email: true, role: true, permissions: true, active: true, mustChangePassword: true, createdAt: true },
+      select: { id: true, name: true, email: true, dni: true, locationId: true, role: true, permissions: true, active: true, mustChangePassword: true, createdAt: true },
       orderBy: [{ active: "desc" }, { name: "asc" }],
     });
     return NextResponse.json(users);
@@ -40,13 +44,18 @@ export async function POST(req: Request) {
 
   try {
     assertCan(user, "ADMINISTRAR_USUARIOS");
-    const exists = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-    if (exists) throw new HttpError(409, "Ya existe un usuario con ese email");
+    const email = parsed.data.email || null;
+    const dni = parsed.data.dni || null;
+    if (email && (await prisma.user.findUnique({ where: { email } }))) throw new HttpError(409, "Ya existe un usuario con ese email");
+    if (dni && (await prisma.user.findUnique({ where: { dni } }))) throw new HttpError(409, "Ya existe un usuario con ese DNI");
 
     const provisoria = generarProvisoria();
     const created = await prisma.user.create({
-      data: { ...parsed.data, permissions: ROLE_DEFAULTS[parsed.data.role], passwordHash: await hashPassword(provisoria), mustChangePassword: true },
-      select: { id: true, name: true, email: true, role: true },
+      data: {
+        name: parsed.data.name, email, dni, role: parsed.data.role, locationId: parsed.data.locationId ?? null,
+        permissions: ROLE_DEFAULTS[parsed.data.role], passwordHash: await hashPassword(provisoria), mustChangePassword: true,
+      },
+      select: { id: true, name: true, email: true, dni: true, role: true },
     });
     // La provisoria se devuelve una sola vez, para que el Gerente se la pase al usuario.
     return NextResponse.json({ ...created, provisoria }, { status: 201 });

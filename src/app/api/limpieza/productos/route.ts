@@ -1,0 +1,33 @@
+// POST /api/limpieza/productos { categoryId, name, brand?, presentation?, photoUrl? } — alta de producto (VER_LIMPIEZA)
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/auth";
+import { HttpError } from "@/lib/tickets";
+import { assertLimpieza } from "@/lib/limpieza";
+
+const schema = z.object({
+  categoryId: z.string().uuid(),
+  name: z.string().trim().min(2).max(100),
+  brand: z.string().trim().max(60).optional(),
+  presentation: z.string().trim().max(60).optional(),
+  photoUrl: z.string().min(1).optional(),
+});
+
+export async function POST(req: Request) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Datos inválidos", details: parsed.error.flatten() }, { status: 400 });
+  try {
+    assertLimpieza(user);
+    const cat = await prisma.cleaningCategory.findUnique({ where: { id: parsed.data.categoryId } });
+    if (!cat) throw new HttpError(404, "Categoría no encontrada");
+    const p = await prisma.cleaningProduct.create({ data: { ...parsed.data, brand: parsed.data.brand || null, presentation: parsed.data.presentation || null, photoUrl: parsed.data.photoUrl ?? null } });
+    return NextResponse.json(p, { status: 201 });
+  } catch (err) {
+    if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });
+    console.error("[limpieza/productos]", err);
+    return NextResponse.json({ error: "Error interno del servidor" }, { status: 500 });
+  }
+}

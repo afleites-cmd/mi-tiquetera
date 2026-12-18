@@ -1,9 +1,10 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import type { Prisma, TicketStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { byPriorityThenAge, RUBROS } from "@/lib/workflow";
-import { can } from "@/lib/permissions";
+import { can, homeFor } from "@/lib/permissions";
 import { SemaforoBadge } from "@/components/tickets/Semaforo";
 import { EstadoBadge } from "@/components/tickets/EstadoBadge";
 import { TipoBadge } from "@/components/tickets/TipoBadge";
@@ -26,6 +27,7 @@ export default async function TicketsPage({
   searchParams: Promise<{ vista?: string; tipo?: string; todos?: string; denied?: string }>;
 }) {
   const user = await requireUser();
+  if (homeFor(user) !== "/tickets") redirect("/limpieza");
   const sp = await searchParams;
   const { denied } = sp;
   const veTodos = can(user, "VER_TODOS_LOS_TICKETS");

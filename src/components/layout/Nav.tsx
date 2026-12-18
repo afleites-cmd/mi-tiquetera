@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Role } from "@/generated/prisma/client";
 import { signOut } from "@/auth";
-import { can, type HasPermissions } from "@/lib/permissions";
+import { can, homeFor, type HasPermissions } from "@/lib/permissions";
 
 const ROLE_LABEL: Record<Role, string> = {
   SOLICITANTE: "Solicitante",
@@ -9,12 +9,15 @@ const ROLE_LABEL: Record<Role, string> = {
   GERENTE: "Gerente",
   TESORERIA: "Tesorería",
   ADMINISTRADOR: "Administrador del sistema",
+  LIMPIEZA: "Limpieza",
 };
 
 export function Nav({ user }: { user: { name: string; role: Role } & HasPermissions }) {
+  const soloLimpieza = homeFor(user) === "/limpieza";
   const links = [
-    { href: "/tickets", label: "Tickets" },
+    ...(soloLimpieza ? [] : [{ href: "/tickets", label: "Tickets" }]),
     ...(can(user, "CREAR_TICKETS") ? [{ href: "/tickets/nuevo", label: "+ Nuevo ticket" }] : []),
+    ...(can(user, "VER_LIMPIEZA") ? [{ href: "/limpieza", label: "Limpieza" }] : []),
     ...(can(user, "VER_TODOS_LOS_TICKETS") ? [{ href: "/resumen", label: "Resumen" }] : []),
     ...(can(user, "VER_TESORERIA") ? [{ href: "/dashboard/tesoreria", label: "Tesorería" }] : []),
     ...(can(user, "ADMINISTRAR_USUARIOS") ? [{ href: "/usuarios", label: "Usuarios" }] : []),
@@ -28,7 +31,7 @@ export function Nav({ user }: { user: { name: string; role: Role } & HasPermissi
   return (
     <header className="border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 sm:px-6 sm:py-3">
-        <Link href="/tickets" className="flex items-center gap-2 py-1 font-bold text-gray-900">{/* eslint-disable-next-line @next/next/no-img-element */}
+        <Link href={homeFor(user)} className="flex items-center gap-2 py-1 font-bold text-gray-900">{/* eslint-disable-next-line @next/next/no-img-element */}
 <img src="/icons/favicon-64.png" alt="" className="h-6 w-6 rounded-md" />Mantenimiento</Link>
         <div className="flex items-center gap-3 text-sm">
           <Link href="/cuenta" className="max-w-[12rem] truncate py-1 text-gray-600 hover:text-gray-900" title="Mi cuenta">

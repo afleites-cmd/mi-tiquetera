@@ -1,4 +1,4 @@
-// Auth.js v5 — login con email + contraseña contra la tabla User.
+// Auth.js v5 — login con email o DNI + contraseña contra la tabla User.
 import NextAuth, { type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
@@ -21,11 +21,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       credentials: { email: {}, password: {} },
       async authorize(creds) {
-        const email = String(creds?.email ?? "").trim().toLowerCase();
+        const ident = String(creds?.email ?? "").trim().toLowerCase();
         const password = String(creds?.password ?? "");
-        if (!email || !password) return null;
+        if (!ident || !password) return null;
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        const dni = ident.replace(/[.\s-]/g, "");
+        const user = ident.includes("@")
+          ? await prisma.user.findUnique({ where: { email: ident } })
+          : /^\d{6,10}$/.test(dni)
+            ? await prisma.user.findUnique({ where: { dni } })
+            : null;
         if (!user || !user.active) return null;
         if (!(await compare(password, user.passwordHash))) return null;
 
