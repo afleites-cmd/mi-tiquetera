@@ -64,6 +64,7 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
             </form>
           )}
           <Link href={`/limpieza/pedidos?sede=${sede.id}`} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Pedido del mes</Link>
+          <Link href={`/limpieza/factura?sede=${sede.id}`} className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100">Cargar factura con IA</Link>
           <Link href="/limpieza/productos" className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Productos y categorías</Link>
           <Link href={`/limpieza/historial?sede=${sede.id}`} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Historial</Link>
         </div>
