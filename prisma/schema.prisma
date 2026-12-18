@@ -130,6 +130,7 @@ model User {
   advances       Advance[]
   statusChanges  StatusHistory[]
   cleaningMoves  CleaningMovement[]
+  cleaningOrders CleaningOrder[]    @relation("CleaningOrderCreator")
 }
 
 model Location {
@@ -139,6 +140,7 @@ model Location {
   users   User[]
   stocks  CleaningStock[]
   cleaningMoves CleaningMovement[]
+  cleaningOrders CleaningOrder[]
 }
 
 model Ticket {
@@ -327,6 +329,7 @@ model CleaningProduct {
   createdAt    DateTime         @default(now())
   stocks       CleaningStock[]
   moves        CleaningMovement[]
+  orderItems   CleaningOrderItem[]
 
   @@index([categoryId])
 }
@@ -367,4 +370,52 @@ model CleaningMovement {
 
   @@index([locationId, createdAt])
   @@index([productId])
+}
+
+/// ---- Pedidos mensuales de limpieza (reemplaza la planilla de compras) ----
+
+/// BORRADOR: la sede lo arma · ENVIADO: listo para compras · COMPRADO: compras ya compró · ENTREGADO: llegó a la sede (ingresa al inventario)
+enum CleaningOrderStatus {
+  BORRADOR
+  ENVIADO
+  COMPRADO
+  ENTREGADO
+}
+
+model CleaningOrder {
+  id          String              @id @default(uuid())
+  /// Mes del pedido, "YYYY-MM".
+  month       String
+  locationId  String
+  location    Location            @relation(fields: [locationId], references: [id])
+  status      CleaningOrderStatus @default(BORRADOR)
+  note        String?
+  createdById String
+  createdBy   User                @relation("CleaningOrderCreator", fields: [createdById], references: [id])
+  sentAt      DateTime?
+  purchasedAt DateTime?
+  deliveredAt DateTime?
+  /// true cuando la entrega ya generó los ingresos al inventario.
+  stockApplied Boolean            @default(false)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  items       CleaningOrderItem[]
+
+  @@unique([month, locationId])
+  @@index([month])
+}
+
+model CleaningOrderItem {
+  id        String          @id @default(uuid())
+  orderId   String
+  order     CleaningOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   CleaningProduct @relation(fields: [productId], references: [id])
+  /// Cantidad pedida por la sede.
+  quantity  Int
+  /// Cantidad efectivamente comprada/entregada (si difiere).
+  delivered Int?
+  note      String?
+
+  @@unique([orderId, productId])
 }
