@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { sedesVisibles, inicioMes, esCompras, labelMes } from "@/lib/limpieza";
+import { sedesVisibles, inicioMes, esCompras, labelMes, pedidosPendientesCompras } from "@/lib/limpieza";
+import { NavLimpieza } from "@/components/limpieza/NavLimpieza";
 import { StockLimpieza, type CategoriaStock } from "@/components/limpieza/StockLimpieza";
 import { iconoCategoria } from "@/lib/limpieza-iconos";
 
@@ -54,6 +55,7 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+      <NavLimpieza activa="stock" sedeId={sede.id} compras={esCompras(user)} pendientes={await pedidosPendientesCompras(user)} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Stock de limpieza</h1>
@@ -69,9 +71,7 @@ export default async function LimpiezaPage({ searchParams }: { searchParams: Pro
             </form>
           )}
           <Link href={`/limpieza/pedidos?sede=${sede.id}`} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Pedido del mes</Link>
-          <Link href={`/limpieza/factura?sede=${sede.id}`} className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100">Cargar factura (foto)</Link>
-          <Link href="/limpieza/productos" className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Productos y categorías</Link>
-          <Link href={`/limpieza/historial?sede=${sede.id}`} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Historial</Link>
+          <Link href={`/limpieza/factura?sede=${sede.id}`} className="rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-800 hover:bg-violet-100">Cargar factura</Link>
         </div>
       </div>
 

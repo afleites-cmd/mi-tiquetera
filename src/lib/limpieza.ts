@@ -72,3 +72,9 @@ export async function auditar(
     },
   });
 }
+
+/** Pedidos enviados o comprados sin entregar (para el contador de la pestaña Compras). */
+export async function pedidosPendientesCompras(user: SessionUser) {
+  if (!esCompras(user)) return 0;
+  return prisma.cleaningOrder.count({ where: { status: { in: ["ENVIADO", "COMPRADO"] } } });
+}

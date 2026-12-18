@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { sedesVisibles, MOVIMIENTOS, esCompras } from "@/lib/limpieza";
+import { sedesVisibles, MOVIMIENTOS, esCompras, pedidosPendientesCompras } from "@/lib/limpieza";
+import { NavLimpieza } from "@/components/limpieza/NavLimpieza";
 import { fmtDateTime } from "@/lib/format";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
 import { isAdmin } from "@/lib/permissions";
@@ -31,6 +32,7 @@ export default async function HistorialPage({ searchParams }: { searchParams: Pr
   const hace24h = Date.now() - 24 * 3600 * 1000;
   return (
     <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+      <NavLimpieza activa="historial" sedeId={sede?.id} compras={esCompras(user)} pendientes={await pedidosPendientesCompras(user)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">Historial</h1>
@@ -39,7 +41,6 @@ export default async function HistorialPage({ searchParams }: { searchParams: Pr
         <div className="flex items-center gap-2 text-sm">
           <Link href={`/limpieza/historial?sede=${sede?.id ?? ""}`} className={`rounded-full px-3 py-1.5 ${tab === "movimientos" ? "bg-gray-900 text-white" : "border bg-white hover:bg-gray-50"}`}>Movimientos de stock</Link>
           <Link href={`/limpieza/historial?sede=${sede?.id ?? ""}&tab=cambios`} className={`rounded-full px-3 py-1.5 ${tab === "cambios" ? "bg-gray-900 text-white" : "border bg-white hover:bg-gray-50"}`}>Cambios (productos, pedidos, anulaciones)</Link>
-          <Link href={`/limpieza?sede=${sede?.id ?? ""}`} className="rounded-lg border px-3 py-2 hover:bg-gray-50">← Stock</Link>
         </div>
       </div>
       {tab === "cambios" && (

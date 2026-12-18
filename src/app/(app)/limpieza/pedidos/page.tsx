@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { sedesVisibles, esCompras, mesActual, labelMes, ESTADOS_PEDIDO } from "@/lib/limpieza";
+import { sedesVisibles, esCompras, mesActual, labelMes, ESTADOS_PEDIDO, pedidosPendientesCompras } from "@/lib/limpieza";
+import { NavLimpieza } from "@/components/limpieza/NavLimpieza";
 import { PedidoMensual } from "@/components/limpieza/PedidoMensual";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
 
   return (
     <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+      <NavLimpieza activa="pedido" sedeId={sede.id} compras={esCompras(user)} pendientes={await pedidosPendientesCompras(user)} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Pedido mensual</h1>
@@ -60,7 +62,6 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
             </form>
           )}
           {esCompras(user) && <Link href={`/limpieza/pedidos/consolidado?m=${month}`} className="rounded-lg bg-gray-900 px-3 py-2 font-medium text-white">Consolidado de compras</Link>}
-          <Link href={`/limpieza?sede=${sede.id}`} className="rounded-lg border px-3 py-2 hover:bg-gray-50">Stock</Link>
         </div>
       </div>
 

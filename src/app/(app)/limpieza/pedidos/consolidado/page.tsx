@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { esCompras, labelMes, mesActual, ESTADOS_PEDIDO } from "@/lib/limpieza";
+import { esCompras, labelMes, mesActual, ESTADOS_PEDIDO, pedidosPendientesCompras } from "@/lib/limpieza";
+import { NavLimpieza } from "@/components/limpieza/NavLimpieza";
 import { EstadoPedidoBoton } from "@/components/limpieza/EstadoPedidoBoton";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function ConsolidadoPage({ searchParams }: { searchParams: 
 
   return (
     <main className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+      <NavLimpieza activa="consolidado" compras pendientes={await pedidosPendientesCompras(user)} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Consolidado de compras</h1>
