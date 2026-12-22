@@ -23,10 +23,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!parsed.success) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   const d = parsed.data;
   try {
-    assertLimpieza(user);
     const result = await prisma.$transaction(async (tx) => {
       const o = await tx.cleaningOrder.findUnique({ where: { id }, include: { items: true } });
       if (!o) throw new HttpError(404, "Pedido no encontrado");
+      assertLimpieza(user, o.area);
       await assertSede(user, o.locationId);
       const compras = esCompras(user);
       await auditar(tx, { entity: "pedido", entityId: o.id, action: "estado", summary: `Pedido ${labelMes(o.month)}: ${ESTADOS_PEDIDO[o.status].label} → ${ESTADOS_PEDIDO[d.status].label}${d.status === "ENTREGADO" && d.delivered?.length ? " (cantidades ajustadas)" : ""}`, before: { status: o.status }, after: { status: d.status, delivered: d.delivered }, locationId: o.locationId, userId: user.id });

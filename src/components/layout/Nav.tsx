@@ -10,14 +10,16 @@ const ROLE_LABEL: Record<Role, string> = {
   TESORERIA: "Tesorería",
   ADMINISTRADOR: "Administrador del sistema",
   LIMPIEZA: "Limpieza",
+  RECEPCION: "Recepción",
 };
 
 export function Nav({ user }: { user: { name: string; role: Role } & HasPermissions }) {
-  const soloLimpieza = homeFor(user) === "/limpieza";
+  const soloLimpieza = homeFor(user) !== "/tickets";
   const links = [
     ...(soloLimpieza ? [] : [{ href: "/tickets", label: "Tickets" }]),
     ...(can(user, "CREAR_TICKETS") ? [{ href: "/tickets/nuevo", label: "+ Nuevo ticket" }] : []),
     ...(can(user, "VER_LIMPIEZA") ? [{ href: "/limpieza", label: "Limpieza" }] : []),
+    ...(can(user, "VER_PAPELERIA") ? [{ href: "/papeleria", label: "Papelería" }] : []),
     ...(can(user, "VER_TODOS_LOS_TICKETS") ? [{ href: "/resumen", label: "Resumen" }] : []),
     ...(can(user, "VER_TESORERIA") ? [{ href: "/dashboard/tesoreria", label: "Tesorería" }] : []),
     ...(can(user, "ADMINISTRAR_USUARIOS") ? [{ href: "/usuarios", label: "Usuarios" }] : []),

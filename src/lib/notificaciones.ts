@@ -4,7 +4,7 @@ import type { TicketStatus } from "@/generated/prisma/client";
 import { after } from "next/server";
 import { prisma } from "./prisma";
 import { notificarEnSegundoPlano, usuariosCon } from "./push";
-import { labelMes } from "./limpieza";
+import { labelMes, AREAS } from "./limpieza";
 
 const corto = (s: string, n = 70) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
@@ -58,13 +58,15 @@ export function avisarPedido(orderId: string, status: "ENVIADO" | "COMPRADO" | "
       if (!o) return;
       const mes = labelMes(o.month);
       if (status === "ENVIADO") {
-        const compras = await prisma.user.findMany({ where: { active: true, permissions: { hasEvery: ["VER_LIMPIEZA", "VER_TODOS_LOS_TICKETS"] } }, select: { id: true } });
-        notificarEnSegundoPlano(compras.map((u) => u.id).filter((id) => id !== actorId), { title: `Pedido de limpieza: ${o.location.name}`, body: `${mes} · ${o.items.length} productos, ${o.items.reduce((a, i) => a + i.quantity, 0)} unidades`, url: `/limpieza/pedidos/consolidado?m=${o.month}`, tag: `pedido-${o.id}` });
+        const A = AREAS[o.area];
+        const compras = await prisma.user.findMany({ where: { active: true, permissions: { hasEvery: [A.permiso, "VER_TODOS_LOS_TICKETS"] } }, select: { id: true } });
+        notificarEnSegundoPlano(compras.map((u) => u.id).filter((id) => id !== actorId), { title: `${A.pedido}: ${o.location.name}`, body: `${mes} · ${o.items.length} productos, ${o.items.reduce((a, i) => a + i.quantity, 0)} unidades`, url: `/${A.slug}/pedidos/consolidado?m=${o.month}`, tag: `pedido-${o.id}` });
       } else {
-        const sede = await prisma.user.findMany({ where: { active: true, locationId: o.locationId, permissions: { has: "VER_LIMPIEZA" } }, select: { id: true } });
+        const A = AREAS[o.area];
+        const sede = await prisma.user.findMany({ where: { active: true, locationId: o.locationId, permissions: { has: A.permiso } }, select: { id: true } });
         notificarEnSegundoPlano([...sede.map((u) => u.id), o.createdById].filter((id) => id !== actorId), status === "COMPRADO"
-          ? { title: `Pedido de ${mes} comprado`, body: `${o.location.name}: compras ya lo compró, está por llegar`, url: `/limpieza/pedidos?sede=${o.locationId}&m=${o.month}`, tag: `pedido-${o.id}` }
-          : { title: `Pedido de ${mes} entregado 📦`, body: `${o.location.name}: la mercadería ya está en el inventario`, url: `/limpieza?sede=${o.locationId}`, tag: `pedido-${o.id}` });
+          ? { title: `${A.pedido} de ${mes} comprado`, body: `${o.location.name}: compras ya lo compró, está por llegar`, url: `/${A.slug}/pedidos?sede=${o.locationId}&m=${o.month}`, tag: `pedido-${o.id}` }
+          : { title: `${A.pedido} de ${mes} entregado 📦`, body: `${o.location.name}: la mercadería ya está en el inventario`, url: `/${A.slug}?sede=${o.locationId}`, tag: `pedido-${o.id}` });
       }
     } catch (e) { console.warn("[push] avisarPedido", e); }
   });

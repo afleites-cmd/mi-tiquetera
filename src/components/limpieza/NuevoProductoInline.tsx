@@ -4,9 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { uploadFile } from "@/lib/upload-client";
 import { AdjuntoInput } from "@/components/ui/AdjuntoInput";
+import type { Area } from "@/lib/areas";
 
 /** Alta rápida de un producto que no está en el catálogo (desde el stock o el pedido). */
-export function NuevoProductoInline({ categorias, onCreated, label = "+ Agregar producto que no está" }: { categorias: { id: string; name: string }[]; onCreated?: (p: { id: string; name: string; categoryId: string }) => void; label?: string }) {
+export function NuevoProductoInline({ area, categorias, onCreated, label = "+ Agregar producto que no está" }: { area: Area; categorias: { id: string; name: string }[]; onCreated?: (p: { id: string; name: string; categoryId: string }) => void; label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [categoryId, setCategoryId] = useState("");
@@ -24,7 +25,7 @@ export function NuevoProductoInline({ categorias, onCreated, label = "+ Agregar 
     try {
       let catId = categoryId;
       if (catId === "__nueva") {
-        const rc = await fetch("/api/limpieza/categorias", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: nuevaCat }) });
+        const rc = await fetch("/api/limpieza/categorias", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: nuevaCat, area }) });
         const bc = await rc.json().catch(() => ({}));
         if (!rc.ok) throw new Error(bc.error ?? "No se pudo crear la categoría");
         catId = bc.id;

@@ -1,15 +1,17 @@
 import Link from "next/link";
+import { AREAS, type Area } from "@/lib/limpieza";
 
 /** Pestañas del módulo de limpieza, iguales en todas sus pantallas. */
-export function NavLimpieza({ activa, sedeId, compras, pendientes = 0 }: { activa: "stock" | "pedido" | "consolidado" | "factura" | "productos" | "historial"; sedeId?: string; compras: boolean; pendientes?: number }) {
+export function NavLimpieza({ area, activa, sedeId, compras, pendientes = 0 }: { area: Area; activa: "stock" | "pedido" | "consolidado" | "factura" | "productos" | "historial"; sedeId?: string; compras: boolean; pendientes?: number }) {
+  const base = `/${AREAS[area].slug}`;
   // compras = gestiona el stock (ingresos, facturas, productos); el rol Limpieza sólo ve Stock, Pedido e Historial.
   const q = sedeId ? `?sede=${sedeId}` : "";
   const tabs = [
-    { key: "stock", label: "Stock", href: `/limpieza${q}` },
-    { key: "pedido", label: "Pedido del mes", href: `/limpieza/pedidos${q}` },
-    ...(compras ? [{ key: "consolidado", label: pendientes ? `Compras (${pendientes})` : "Compras", href: "/limpieza/pedidos/consolidado" }] : []),
-    ...(compras ? [{ key: "factura", label: "Cargar factura", href: `/limpieza/factura${q}` }, { key: "productos", label: "Productos", href: "/limpieza/productos" }] : []),
-    { key: "historial", label: "Historial", href: `/limpieza/historial${q}` },
+    { key: "stock", label: "Stock", href: `${base}${q}` },
+    { key: "pedido", label: "Pedido del mes", href: `${base}/pedidos${q}` },
+    ...(compras ? [{ key: "consolidado", label: pendientes ? `Compras (${pendientes})` : "Compras", href: `${base}/pedidos/consolidado` }] : []),
+    ...(compras ? [{ key: "factura", label: "Cargar factura", href: `${base}/factura${q}` }, { key: "productos", label: "Productos", href: `${base}/productos` }] : []),
+    { key: "historial", label: "Historial", href: `${base}/historial${q}` },
   ];
   return (
     <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-gray-200 px-4 sm:mx-0 sm:px-0">

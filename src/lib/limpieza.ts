@@ -4,6 +4,9 @@ import { can, isAdmin } from "./permissions";
 import { HttpError } from "./tickets";
 import { prisma } from "./prisma";
 
+export { AREAS, areaDeSlug, esArea, type Area } from "./areas";
+import { AREAS, type Area } from "./areas";
+
 export const MOVIMIENTOS = {
   INGRESO: { label: "Ingreso al inventario", short: "Ingreso", color: "bg-blue-100 text-blue-800" },
   A_USO: { label: "Pasó a uso", short: "A uso", color: "bg-amber-100 text-amber-800" },
@@ -20,8 +23,17 @@ export async function sedesVisibles(user: SessionUser) {
   return todas;
 }
 
-export function assertLimpieza(user: SessionUser) {
-  if (!can(user, "VER_LIMPIEZA") && !isAdmin(user)) throw new HttpError(403, "No tenés acceso al stock de limpieza");
+export function veArea(user: SessionUser, area: Area) {
+  return isAdmin(user) || can(user, AREAS[area].permiso);
+}
+export function assertLimpieza(user: SessionUser, area: Area = "LIMPIEZA") {
+  if (!veArea(user, area)) throw new HttpError(403, `No tenés acceso al ${AREAS[area].stock.toLowerCase()}`);
+}
+/** Área de un producto (por su categoría). */
+export async function areaDeProducto(productId: string): Promise<Area> {
+  const p = await prisma.cleaningProduct.findUnique({ where: { id: productId }, select: { category: { select: { area: true } } } });
+  if (!p) throw new HttpError(404, "Producto no encontrado");
+  return p.category.area;
 }
 
 export async function assertSede(user: SessionUser, locationId: string) {
@@ -45,8 +57,8 @@ export function esCompras(user: SessionUser) {
 export function gestionaStock(user: SessionUser) {
   return esCompras(user);
 }
-export function assertGestionaStock(user: SessionUser) {
-  if (!gestionaStock(user)) throw new HttpError(403, "El personal de limpieza no puede ingresar ni ajustar stock: eso lo hace compras al entregar el pedido o cargar la factura");
+export function assertGestionaStock(user: SessionUser, area: Area = "LIMPIEZA") {
+  if (!gestionaStock(user)) throw new HttpError(403, `${AREAS[area].quien} no puede ingresar ni ajustar stock: eso lo hace compras al entregar el pedido o cargar la factura`);
 }
 
 export const ESTADOS_PEDIDO = {
@@ -82,7 +94,7 @@ export async function auditar(
 }
 
 /** Pedidos enviados o comprados sin entregar (para el contador de la pestaña Compras). */
-export async function pedidosPendientesCompras(user: SessionUser) {
+export async function pedidosPendientesCompras(user: SessionUser, area: Area = "LIMPIEZA") {
   if (!esCompras(user)) return 0;
-  return prisma.cleaningOrder.count({ where: { status: { in: ["ENVIADO", "COMPRADO"] } } });
+  return prisma.cleaningOrder.count({ where: { area, status: { in: ["ENVIADO", "COMPRADO"] } } });
 }

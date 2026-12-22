@@ -18,7 +18,7 @@ const schema = z
     locationId: z.string().uuid().nullable().optional(),
   })
   .refine((d) => d.email || d.dni, { message: "Cargá un email o un DNI" })
-  .refine((d) => d.role !== "LIMPIEZA" || !!d.locationId, { message: "El personal de limpieza tiene que tener una sede asignada" });
+  .refine((d) => (d.role !== "LIMPIEZA" && d.role !== "RECEPCION") || !!d.locationId, { message: "Limpieza y Recepción tienen que tener una sede asignada" });
 
 export async function GET() {
   const user = await getSessionUser();

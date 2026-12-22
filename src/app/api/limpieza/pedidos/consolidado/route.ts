@@ -3,16 +3,18 @@ import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { esCompras, labelMes, mesActual } from "@/lib/limpieza";
+import { esCompras, labelMes, mesActual, esArea, AREAS, type Area } from "@/lib/limpieza";
 
 export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   if (!esCompras(user)) return NextResponse.json({ error: "Sin permiso" }, { status: 403 });
-  const m = new URL(req.url).searchParams.get("m") ?? mesActual();
+  const sp = new URL(req.url).searchParams;
+  const m = sp.get("m") ?? mesActual();
+  const a = sp.get("area"); const area: Area = esArea(a) ? a : "LIMPIEZA";
   if (!/^\d{4}-\d{2}$/.test(m)) return NextResponse.json({ error: "Mes inválido" }, { status: 400 });
 
-  const orders = await prisma.cleaningOrder.findMany({ where: { month: m }, include: { location: true, items: { include: { product: { include: { category: true } } } } }, orderBy: { location: { name: "asc" } } });
+  const orders = await prisma.cleaningOrder.findMany({ where: { month: m, area }, include: { location: true, items: { include: { product: { include: { category: true } } } } }, orderBy: { location: { name: "asc" } } });
   const sedes = orders.map((o) => o.location.name);
   const productos = new Map<string, { nombre: string; cat: string; porSede: Record<string, number> }>();
   for (const o of orders) for (const it of o.items) {
@@ -22,7 +24,7 @@ export async function GET(req: Request) {
   }
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(`Pedido ${m}`);
-  ws.addRow([`Pedido de limpieza · ${labelMes(m)}`]).font = { bold: true, size: 14 };
+  ws.addRow([`${AREAS[area].pedido} · ${labelMes(m)}`]).font = { bold: true, size: 14 };
   ws.addRow([]);
   const hdr = ws.addRow(["Categoría", "Producto", ...sedes, "TOTAL A COMPRAR"]);
   hdr.font = { bold: true }; hdr.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE5E7EB" } };
@@ -36,5 +38,5 @@ export async function GET(req: Request) {
   ws.columns = [{ width: 22 }, { width: 40 }, ...sedes.map(() => ({ width: 13 })), { width: 18 }];
   ws.getColumn(3 + sedes.length).font = { bold: true };
   const buf = await wb.xlsx.writeBuffer();
-  return new NextResponse(buf as ArrayBuffer, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="pedido-limpieza-${m}.xlsx"` } });
+  return new NextResponse(buf as ArrayBuffer, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="pedido-${AREAS[area].slug}-${m}.xlsx"` } });
 }

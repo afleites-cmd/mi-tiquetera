@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { uploadFile } from "@/lib/upload-client";
 import { AdjuntoInput } from "@/components/ui/AdjuntoInput";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
+import type { Area } from "@/lib/areas";
 
 interface Producto { id: string; name: string; brand: string | null; presentation: string | null; photoUrl: string | null; active: boolean; moves: number }
 interface Categoria { id: string; name: string; icon: string; products: Producto[] }
@@ -12,7 +13,7 @@ interface Categoria { id: string; name: string; icon: string; products: Producto
 const input = "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm";
 
 /** Alta de categorías y productos (con foto); activar/desactivar y cambiar la foto. */
-export function ProductosLimpieza({ categorias, admin }: { categorias: Categoria[]; admin: boolean }) {
+export function ProductosLimpieza({ area, categorias, admin }: { area: Area; categorias: Categoria[]; admin: boolean }) {
   const router = useRouter();
   const [catName, setCatName] = useState("");
   const [categoryId, setCategoryId] = useState(categorias[0]?.id ?? "");
@@ -36,7 +37,7 @@ export function ProductosLimpieza({ categorias, admin }: { categorias: Categoria
 
   async function crearCategoria(e: React.FormEvent) {
     e.preventDefault(); setError(null); setBusy("cat");
-    try { const c = await call("/api/limpieza/categorias", { method: "POST", body: JSON.stringify({ name: catName }) }); setCatName(""); setCategoryId(c.id); router.refresh(); }
+    try { const c = await call("/api/limpieza/categorias", { method: "POST", body: JSON.stringify({ name: catName, area }) }); setCatName(""); setCategoryId(c.id); router.refresh(); }
     catch (err) { setError((err as Error).message); } finally { setBusy(null); }
   }
 
@@ -76,17 +77,17 @@ export function ProductosLimpieza({ categorias, admin }: { categorias: Categoria
                 {categorias.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>
-            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Nombre</span><input required value={name} onChange={(e) => setName(e.target.value)} className={input} placeholder="ej. Lavandina concentrada" /></label>
-            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Marca (opcional)</span><input value={brand} onChange={(e) => setBrand(e.target.value)} className={input} placeholder="ej. Ayudín" /></label>
-            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Presentación (opcional)</span><input value={presentation} onChange={(e) => setPresentation(e.target.value)} className={input} placeholder="ej. bidón 5 L" /></label>
+            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Nombre</span><input required value={name} onChange={(e) => setName(e.target.value)} className={input} placeholder={area === "LIMPIEZA" ? "ej. Lavandina concentrada" : "ej. Resma A4 75 g"} /></label>
+            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Marca (opcional)</span><input value={brand} onChange={(e) => setBrand(e.target.value)} className={input} placeholder={area === "LIMPIEZA" ? "ej. Ayudín" : "ej. Autor"} /></label>
+            <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Presentación (opcional)</span><input value={presentation} onChange={(e) => setPresentation(e.target.value)} className={input} placeholder={area === "LIMPIEZA" ? "ej. bidón 5 L" : "ej. paquete x500"} /></label>
           </div>
           <AdjuntoInput label="Foto del producto (opcional)" value={photo} onChange={setPhoto} />
           <button type="submit" disabled={busy === "prod" || !categoryId} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{busy === "prod" ? "Guardando…" : "Agregar producto"}</button>
         </form>
         <form onSubmit={crearCategoria} className="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-semibold">Nueva categoría</h2>
-          <p className="text-xs text-gray-500">Agrupa productos del mismo tipo (Lavandina, Perfume de piso…), aunque sean de distintas marcas.</p>
-          <input required value={catName} onChange={(e) => setCatName(e.target.value)} className={input} placeholder="ej. Desengrasante" />
+          <p className="text-xs text-gray-500">Agrupa productos del mismo tipo ({area === "LIMPIEZA" ? "Lavandina, Perfume de piso…" : "Hojas, Lapiceras, Carpetas…"}), aunque sean de distintas marcas.</p>
+          <input required value={catName} onChange={(e) => setCatName(e.target.value)} className={input} placeholder={area === "LIMPIEZA" ? "ej. Desengrasante" : "ej. Post-it"} />
           <button type="submit" disabled={busy === "cat"} className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50">Crear categoría</button>
         </form>
       </div>

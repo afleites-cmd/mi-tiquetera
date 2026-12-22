@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
 import { isAdmin } from "@/lib/permissions";
-import { assertLimpieza, auditar, assertGestionaStock } from "@/lib/limpieza";
+import { auditar, assertGestionaStock, areaDeProducto, veArea } from "@/lib/limpieza";
 import { deleteAttachment } from "@/lib/blob";
 
 const schema = z.object({
@@ -25,8 +25,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   try {
-    assertLimpieza(user);
-    assertGestionaStock(user);
+    const area = await areaDeProducto(id);
+    if (!veArea(user, area)) throw new HttpError(403, "Sin acceso a esa área de stock");
+    assertGestionaStock(user, area);
     const prev = await prisma.cleaningProduct.findUnique({ where: { id } });
     if (!prev) throw new HttpError(404, "Producto no encontrado");
     const p = await prisma.cleaningProduct.update({ where: { id }, data: parsed.data });
@@ -46,8 +47,9 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (!user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   const { id } = await params;
   try {
-    assertLimpieza(user);
-    assertGestionaStock(user);
+    const area = await areaDeProducto(id);
+    if (!veArea(user, area)) throw new HttpError(403, "Sin acceso a esa área de stock");
+    assertGestionaStock(user, area);
     const p = await prisma.cleaningProduct.findUnique({ where: { id }, include: { _count: { select: { moves: true } } } });
     if (!p) throw new HttpError(404, "Producto no encontrado");
     if (p._count.moves > 0 && !isAdmin(user)) throw new HttpError(409, "El producto tiene movimientos: sólo se puede desactivar");

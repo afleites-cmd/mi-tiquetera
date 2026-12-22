@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdjuntoInput } from "@/components/ui/AdjuntoInput";
 import { parsearTextoFactura, type FacturaLeida, type ProductoMatch } from "@/lib/ocr-factura";
+import { AREAS, type Area } from "@/lib/areas";
 
 interface Fila { descripcion: string; cantidad: number; productoId: string; confianza: "alta" | "media" | "baja"; incluir: boolean; precioUnitario: number | null }
 const ars = (n: number) => n.toLocaleString("es-AR", { style: "currency", currency: "ARS" });
 
-export function CargarFactura({ sedes, sedeInicial, productos, catalogo }: { sedes: { id: string; name: string }[]; sedeInicial: string; productos: { id: string; label: string }[]; catalogo: ProductoMatch[] }) {
+export function CargarFactura({ area, sedes, sedeInicial, productos, catalogo }: { area: Area; sedes: { id: string; name: string }[]; sedeInicial: string; productos: { id: string; label: string }[]; catalogo: ProductoMatch[] }) {
   const router = useRouter();
   const [progreso, setProgreso] = useState<string | null>(null);
 
@@ -127,7 +128,7 @@ export function CargarFactura({ sedes, sedeInicial, productos, catalogo }: { sed
               <button onClick={cargar} disabled={paso === "leyendo"} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Confirmar e ingresar al inventario</button>
             </div>
           ) : (
-            <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{resumen} <a href={`/limpieza?sede=${sede}`} className="underline">Ver stock</a> · <button onClick={() => { setFile(null); setLeida(null); setFilas([]); setPaso("subir"); setResumen(null); }} className="underline">Cargar otra factura</button></div>
+            <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{resumen} <a href={`/${AREAS[area].slug}?sede=${sede}`} className="underline">Ver stock</a> · <button onClick={() => { setFile(null); setLeida(null); setFilas([]); setPaso("subir"); setResumen(null); }} className="underline">Cargar otra factura</button></div>
           )}
         </div>
       )}

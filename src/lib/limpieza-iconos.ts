@@ -7,8 +7,17 @@ const SLUGS: Record<string, string> = {
   "guantes": "guantes", "escobas y escobillones": "escobas-y-escobillones", "secadores de piso": "secadores-de-piso", "mopas": "mopas",
   "pilas": "pilas", "insecticidas": "insecticidas", "otros": "otros",
 };
-export function iconoCategoria(nombre: string): string {
+const SLUGS_PAP: Record<string, string> = {
+  "hojas y resmas": "hojas", "lapiceras y lápices": "lapiceras", "resaltadores y marcadores": "resaltadores", "carpetas y folios": "carpetas",
+  "cuadernos y blocks": "cuadernos", "sobres y etiquetas": "sobres", "clips, broches y abrochadoras": "clips", "cintas y adhesivos": "cintas",
+  "tóner y cartuchos": "toner", "sellos y tintas": "sellos", "pilas": "pilas", "otros": "otros",
+};
+export function iconoCategoria(nombre: string, area: "LIMPIEZA" | "PAPELERIA" = "LIMPIEZA"): string {
   const n = nombre.trim().toLowerCase();
+  if (area === "PAPELERIA") {
+    const slug = SLUGS_PAP[n] ?? Object.entries(SLUGS_PAP).find(([k]) => n.includes(k) || k.includes(n))?.[1] ?? "otros";
+    return `/icons/papeleria/${slug}.png`;
+  }
   const slug = SLUGS[n] ?? Object.entries(SLUGS).find(([k]) => n.includes(k) || k.includes(n))?.[1] ?? "otros";
-  return `/limpieza/${slug}.png`;
+  return `/icons/limpieza/${slug}.png`;
 }

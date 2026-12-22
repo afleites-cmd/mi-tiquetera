@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
 import { isAdmin } from "@/lib/permissions";
-import { assertLimpieza, assertSede, auditar, MOVIMIENTOS, assertGestionaStock } from "@/lib/limpieza";
+import { assertLimpieza, assertSede, auditar, MOVIMIENTOS, assertGestionaStock, areaDeProducto } from "@/lib/limpieza";
 
 const schema = z.object({
   productId: z.string().uuid(),
@@ -30,9 +30,10 @@ export async function POST(req: Request) {
   if (d.type !== "AJUSTE" && d.quantity < 1) return NextResponse.json({ error: "La cantidad debe ser al menos 1" }, { status: 400 });
 
   try {
-    assertLimpieza(user);
+    const area = await areaDeProducto(d.productId);
+    assertLimpieza(user, area);
     await assertSede(user, d.locationId);
-    if (d.type === "INGRESO" || d.type === "AJUSTE") assertGestionaStock(user);
+    if (d.type === "INGRESO" || d.type === "AJUSTE") assertGestionaStock(user, area);
     const result = await prisma.$transaction(async (tx) => {
       const product = await tx.cleaningProduct.findUnique({ where: { id: d.productId } });
       if (!product || !product.active) throw new HttpError(404, "Producto no encontrado o inactivo");
@@ -71,10 +72,10 @@ export async function DELETE(req: Request) {
   const parsed = z.object({ id: z.string().uuid() }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   try {
-    assertLimpieza(user);
     await prisma.$transaction(async (tx) => {
       const m = await tx.cleaningMovement.findUnique({ where: { id: parsed.data.id } });
       if (!m) throw new HttpError(404, "Movimiento no encontrado");
+      assertLimpieza(user, await areaDeProducto(m.productId));
       const propioReciente = m.userId === user.id && Date.now() - m.createdAt.getTime() < 24 * 3600 * 1000;
       if (!propioReciente && !isAdmin(user)) throw new HttpError(403, "Sólo podés anular tus movimientos de las últimas 24 h");
       await assertSede(user, m.locationId);

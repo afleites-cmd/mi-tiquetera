@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CleaningMoveType } from "@/generated/prisma/enums";
 import { NuevoProductoInline } from "./NuevoProductoInline";
+import { AREAS, type Area } from "@/lib/areas";
 
 export interface ProductoStock { id: string; name: string; brand: string | null; presentation: string | null; photoUrl: string | null; inventory: number; inUse: number; terminadosMes: number }
 export interface CategoriaStock { id: string; name: string; icon: string; products: ProductoStock[] }
@@ -16,7 +17,7 @@ const ACCIONES: { type: CleaningMoveType; label: string; help: string; cls: stri
 ];
 
 /** Stock por categoría con las tres etapas: Inventario → En uso → Terminado. */
-export function StockLimpieza({ categorias, locationId, todasCategorias, gestiona }: { categorias: CategoriaStock[]; locationId: string; todasCategorias: { id: string; name: string }[]; gestiona: boolean }) {
+export function StockLimpieza({ area, categorias, locationId, todasCategorias, gestiona }: { area: Area; categorias: CategoriaStock[]; locationId: string; todasCategorias: { id: string; name: string }[]; gestiona: boolean }) {
   const acciones = gestiona ? ACCIONES : ACCIONES.filter((a) => a.type === "A_USO" || a.type === "TERMINADO");
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -58,9 +59,9 @@ export function StockLimpieza({ categorias, locationId, todasCategorias, gestion
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto, marca o categoría…" className="min-w-[14rem] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
       </div>
       {gestiona ? (
-        <NuevoProductoInline categorias={todasCategorias} label="+ Agregar producto que no está en la lista" />
+        <NuevoProductoInline area={area} categorias={todasCategorias} label="+ Agregar producto que no está en la lista" />
       ) : (
-        <p className="text-xs text-gray-500">Acá marcás lo que abrís (<strong>Pasar a uso</strong>) y lo que se acaba (<strong>Terminado</strong>). Lo que llega se carga solo cuando compras entrega tu pedido del mes; si falta algo, pedilo en <a href={`/limpieza/pedidos?sede=${locationId}`} className="underline">Pedido del mes</a>.</p>
+        <p className="text-xs text-gray-500">Acá marcás lo que abrís (<strong>Pasar a uso</strong>) y lo que se acaba (<strong>Terminado</strong>). Lo que llega se carga solo cuando compras entrega tu pedido del mes; si falta algo, pedilo en <a href={`/${AREAS[area].slug}/pedidos?sede=${locationId}`} className="underline">Pedido del mes</a>.</p>
       )}
       {visibles.length === 0 && <p className="text-sm text-gray-500">Nada coincide con la búsqueda.</p>}
       {visibles.map((c) => {

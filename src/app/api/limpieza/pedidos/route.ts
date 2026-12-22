@@ -6,9 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { avisarPedido } from "@/lib/notificaciones";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
-import { assertLimpieza, assertSede, esCompras, auditar, labelMes } from "@/lib/limpieza";
+import { assertLimpieza, assertSede, esCompras, auditar, labelMes, AREAS } from "@/lib/limpieza";
 
 const schema = z.object({
+  area: z.enum(["LIMPIEZA", "PAPELERIA"]).default("LIMPIEZA"),
   month: z.string().regex(/^\d{4}-\d{2}$/),
   locationId: z.string().uuid(),
   items: z.array(z.object({ productId: z.string().uuid(), quantity: z.coerce.number().int().min(0).max(10000), note: z.string().trim().max(120).optional() })).max(300),
@@ -23,17 +24,17 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Datos inválidos", details: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
   try {
-    assertLimpieza(user);
+    assertLimpieza(user, d.area);
     await assertSede(user, d.locationId);
     const order = await prisma.$transaction(async (tx) => {
-      const prev = await tx.cleaningOrder.findUnique({ where: { month_locationId: { month: d.month, locationId: d.locationId } }, include: { items: true } });
+      const prev = await tx.cleaningOrder.findUnique({ where: { area_month_locationId: { area: d.area, month: d.month, locationId: d.locationId } }, include: { items: true } });
       if (prev && !["BORRADOR", "ENVIADO"].includes(prev.status) && !esCompras(user)) throw new HttpError(409, `El pedido ya está ${prev.status.toLowerCase()}: no se puede modificar`);
       if (prev?.status === "ENTREGADO") throw new HttpError(409, "El pedido ya fue entregado");
       const items = d.items.filter((i) => i.quantity > 0);
       const status = d.enviar ? "ENVIADO" : (prev?.status ?? "BORRADOR");
       const o = prev
         ? await tx.cleaningOrder.update({ where: { id: prev.id }, data: { note: d.note ?? prev.note, status, sentAt: d.enviar && !prev.sentAt ? new Date() : prev.sentAt } })
-        : await tx.cleaningOrder.create({ data: { month: d.month, locationId: d.locationId, note: d.note, status, createdById: user.id, sentAt: d.enviar ? new Date() : null } });
+        : await tx.cleaningOrder.create({ data: { area: d.area, month: d.month, locationId: d.locationId, note: d.note, status, createdById: user.id, sentAt: d.enviar ? new Date() : null } });
       await tx.cleaningOrderItem.deleteMany({ where: { orderId: o.id } });
       if (items.length) await tx.cleaningOrderItem.createMany({ data: items.map((i) => ({ orderId: o.id, productId: i.productId, quantity: i.quantity, note: i.note || null })) });
       // Auditoría: qué renglones cambiaron
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
         const detalle = ids.map((id) => `${nombres.find((n) => n.id === id)?.name ?? id}: ${antes.get(id) ?? 0} → ${despues.get(id) ?? 0}`);
         await auditar(tx, {
           entity: "pedido", entityId: o.id, action: prev ? (d.enviar ? "estado" : "cambio") : "alta",
-          summary: `Pedido ${labelMes(d.month)}${!prev ? " creado" : d.enviar ? " enviado a compras" : " modificado"}${detalle.length ? ` · ${detalle.slice(0, 8).join("; ")}${detalle.length > 8 ? ` y ${detalle.length - 8} más` : ""}` : ""}`,
+          summary: `${AREAS[d.area].pedido} ${labelMes(d.month)}${!prev ? " creado" : d.enviar ? " enviado a compras" : " modificado"}${detalle.length ? ` · ${detalle.slice(0, 8).join("; ")}${detalle.length > 8 ? ` y ${detalle.length - 8} más` : ""}` : ""}`,
           before: prev ? Object.fromEntries(antes) : undefined, after: Object.fromEntries(despues), locationId: d.locationId, userId: user.id,
         });
       }

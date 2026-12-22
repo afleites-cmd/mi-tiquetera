@@ -27,7 +27,7 @@ export default async function TicketsPage({
   searchParams: Promise<{ vista?: string; tipo?: string; todos?: string; denied?: string }>;
 }) {
   const user = await requireUser();
-  if (homeFor(user) !== "/tickets") redirect("/limpieza");
+  if (homeFor(user) !== "/tickets") redirect(homeFor(user));
   const sp = await searchParams;
   const { denied } = sp;
   const veTodos = can(user, "VER_TODOS_LOS_TICKETS");

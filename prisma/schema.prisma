@@ -25,6 +25,7 @@ enum Role {
   TESORERIA
   ADMINISTRADOR
   LIMPIEZA
+  RECEPCION
 }
 
 /// NUEVO -> EN_PRESUPUESTACION -> PENDIENTE_APROBACION -> AUTORIZADO -> PENDIENTE_PAGO -> FINALIZADO
@@ -88,6 +89,7 @@ enum Permission {
   VER_TODOS_LOS_TICKETS
   ADMINISTRAR_USUARIOS
   VER_LIMPIEZA
+  VER_PAPELERIA
 }
 
 enum QuoteStatus {
@@ -310,12 +312,21 @@ model StatusHistory {
 
 /// ---- Stock de limpieza ----
 
-/// Categoría de productos (Lavandina, Perfume de piso, Trapos…).
+/// Área de stock: limpieza (personal de limpieza) o papelería (recepciones).
+enum StockArea {
+  LIMPIEZA
+  PAPELERIA
+}
+
+/// Categoría de productos (Lavandina, Perfume de piso… / Hojas A4, Lapiceras…), por área.
 model CleaningCategory {
   id       String            @id @default(uuid())
-  name     String            @unique
+  area     StockArea         @default(LIMPIEZA)
+  name     String
   order    Int               @default(0)
   products CleaningProduct[]
+
+  @@unique([area, name])
 }
 
 /// Producto concreto dentro de una categoría (marca / presentación), con foto.
@@ -386,6 +397,7 @@ enum CleaningOrderStatus {
 
 model CleaningOrder {
   id          String              @id @default(uuid())
+  area        StockArea           @default(LIMPIEZA)
   /// Mes del pedido, "YYYY-MM".
   month       String
   locationId  String
@@ -403,7 +415,7 @@ model CleaningOrder {
   updatedAt   DateTime            @updatedAt
   items       CleaningOrderItem[]
 
-  @@unique([month, locationId])
+  @@unique([area, month, locationId])
   @@index([month])
 }
 

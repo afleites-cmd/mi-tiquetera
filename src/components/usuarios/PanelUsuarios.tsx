@@ -24,6 +24,7 @@ const ROLES: { value: Role; label: string }[] = [
   { value: "TESORERIA", label: "Tesorería" },
   { value: "ADMINISTRADOR", label: "Administrador del sistema" },
   { value: "LIMPIEZA", label: "Limpieza" },
+  { value: "RECEPCION", label: "Recepción" },
 ];
 const roleLabel = (r: Role) => ROLES.find((x) => x.value === r)?.label ?? r;
 
@@ -120,17 +121,17 @@ export function PanelUsuarios({ usuarios, meId, sedes }: { usuarios: UsuarioRow[
           <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={input}>
             {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
-          <select value={locationId} onChange={(e) => setLocationId(e.target.value)} className={input} title="Sede (obligatoria para Limpieza)" required={role === "LIMPIEZA"}>
-            <option value="">{role === "LIMPIEZA" ? "Sede de la persona…" : "Sede (opcional)"}</option>
+          <select value={locationId} onChange={(e) => setLocationId(e.target.value)} className={input} title="Sede (obligatoria para Limpieza y Recepción)" required={role === "LIMPIEZA" || role === "RECEPCION"}>
+            <option value="">{role === "LIMPIEZA" || role === "RECEPCION" ? "Sede de la persona…" : "Sede (opcional)"}</option>
             {sedes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <input type="email" placeholder="email@ejemplo.com" value={email} onChange={(e) => setEmail(e.target.value)} className={input} required={role !== "LIMPIEZA" && !dni} />
-          <input inputMode="numeric" placeholder="DNI (sin puntos)" value={dni} onChange={(e) => setDni(e.target.value.replace(/\D/g, ""))} className={input} required={role === "LIMPIEZA" || !email} />
+          <input type="email" placeholder="email@ejemplo.com" value={email} onChange={(e) => setEmail(e.target.value)} className={input} required={role !== "LIMPIEZA" && role !== "RECEPCION" && !dni} />
+          <input inputMode="numeric" placeholder="DNI (sin puntos)" value={dni} onChange={(e) => setDni(e.target.value.replace(/\D/g, ""))} className={input} required={role === "LIMPIEZA" || (role === "RECEPCION" && !email) || !email} />
           <button type="submit" disabled={busy === "crear"} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
             {busy === "crear" ? "Creando…" : "Crear usuario"}
           </button>
         </div>
-        <p className="mt-2 text-xs text-gray-500">Se genera una contraseña provisoria automáticamente. La persona ingresa con su email o con su DNI. El personal de limpieza sólo ve el stock de su sede.</p>
+        <p className="mt-2 text-xs text-gray-500">Se genera una contraseña provisoria automáticamente. La persona ingresa con su email o con su DNI. Limpieza y Recepción sólo ven el stock de su sede.</p>
       </form>
 
       {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}

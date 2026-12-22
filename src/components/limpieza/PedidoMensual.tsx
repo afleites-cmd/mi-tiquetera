@@ -4,13 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CleaningOrderStatus } from "@/generated/prisma/enums";
 import { NuevoProductoInline } from "./NuevoProductoInline";
+import type { Area } from "@/lib/areas";
 
 interface Prod { id: string; name: string; presentation: string | null; brand: string | null; quantity: number; note: string; ultimo: number; inventory: number; inUse: number }
 interface Cat { id: string; name: string; products: Prod[] }
 
 /** Planilla de pedido del mes: cantidades por producto, con el último pedido y el stock actual como referencia. */
-export function PedidoMensual({ month, locationId, categorias, todasCategorias, pedido, ultimoMes, compras }: {
-  month: string; locationId: string; categorias: Cat[]; todasCategorias: { id: string; name: string }[];
+export function PedidoMensual({ area, month, locationId, categorias, todasCategorias, pedido, ultimoMes, compras }: {
+  area: Area; month: string; locationId: string; categorias: Cat[]; todasCategorias: { id: string; name: string }[];
   pedido: { id: string; status: CleaningOrderStatus; note: string | null } | null;
   ultimoMes: string | null; compras: boolean;
 }) {
@@ -32,7 +33,7 @@ export function PedidoMensual({ month, locationId, categorias, todasCategorias, 
     try {
       const res = await fetch("/api/limpieza/pedidos", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month, locationId, note: note || undefined, enviar, items: Object.entries(qty).map(([productId, quantity]) => ({ productId, quantity })) }),
+        body: JSON.stringify({ area, month, locationId, note: note || undefined, enviar, items: Object.entries(qty).map(([productId, quantity]) => ({ productId, quantity })) }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "No se pudo guardar.");
       setMsg({ ok: true, text: enviar ? "Pedido enviado a compras." : "Pedido guardado." });
@@ -66,6 +67,7 @@ export function PedidoMensual({ month, locationId, categorias, todasCategorias, 
 
       {editable && compras && (
         <NuevoProductoInline
+          area={area}
           categorias={todasCategorias}
           onCreated={(p) => { setNuevos((n) => [...n, p]); setQty((s) => ({ ...s, [p.id]: 1 })); }}
         />
