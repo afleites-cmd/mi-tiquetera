@@ -1,3 +1,4 @@
+import { Notificaciones } from "@/components/cuenta/Notificaciones";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { requireUser } from "@/lib/auth";
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <Nav user={user} />
+      <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6"><Notificaciones compacto /></div>
       {children}
     </>
   );

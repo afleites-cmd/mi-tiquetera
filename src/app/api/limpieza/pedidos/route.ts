@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { avisarPedido } from "@/lib/notificaciones";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
 import { assertLimpieza, assertSede, esCompras, auditar, labelMes } from "@/lib/limpieza";
@@ -50,6 +51,7 @@ export async function POST(req: Request) {
       }
       return tx.cleaningOrder.findUniqueOrThrow({ where: { id: o.id }, include: { items: true } });
     });
+    if (d.enviar) avisarPedido(order.id, "ENVIADO", user.id);
     return NextResponse.json(order, { status: 201 });
   } catch (err) {
     if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });

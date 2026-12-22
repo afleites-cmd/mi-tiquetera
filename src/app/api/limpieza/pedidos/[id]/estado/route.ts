@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CleaningOrderStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { avisarPedido } from "@/lib/notificaciones";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError } from "@/lib/tickets";
 import { assertLimpieza, assertSede, esCompras, labelMes, auditar, ESTADOS_PEDIDO } from "@/lib/limpieza";
@@ -60,6 +61,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       }
       return tx.cleaningOrder.update({ where: { id }, data: { status: "ENTREGADO", deliveredAt: new Date(), purchasedAt: o.purchasedAt ?? new Date(), sentAt: o.sentAt ?? new Date(), stockApplied: true } });
     });
+    if (d.status !== "BORRADOR") avisarPedido(result.id, d.status, user.id);
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });

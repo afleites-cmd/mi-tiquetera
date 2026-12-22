@@ -2,7 +2,7 @@
   "name": "Mantenimiento Moebius",
   "short_name": "Mantenimiento",
   "description": "Tickets de mantenimiento, presupuestos, facturas y tesorería",
-  "start_url": "/tickets",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#f9fafb",
   "theme_color": "#2563eb",

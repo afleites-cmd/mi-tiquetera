@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Priority, Rubro, TicketType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { avisarTicketNuevo } from "@/lib/notificaciones";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError, assertCan } from "@/lib/tickets";
 
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
       });
       return t;
     });
+    avisarTicketNuevo(ticket.id, user.id);
     return NextResponse.json(ticket, { status: 201 });
   } catch (err) {
     if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });

@@ -132,6 +132,7 @@ model User {
   cleaningMoves  CleaningMovement[]
   cleaningOrders CleaningOrder[]    @relation("CleaningOrderCreator")
   cleaningAudits CleaningAudit[]
+  pushSubs       PushSubscription[]
 }
 
 model Location {
@@ -439,4 +440,19 @@ model CleaningAudit {
 
   @@index([createdAt])
   @@index([entity, entityId])
+}
+
+/// Suscripción Web Push de un dispositivo del usuario (para avisos en el celular).
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  lastUsed  DateTime @default(now())
+
+  @@index([userId])
 }

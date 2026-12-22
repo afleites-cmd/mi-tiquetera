@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { CambiarPassword } from "@/components/cuenta/CambiarPassword";
+import { Notificaciones } from "@/components/cuenta/Notificaciones";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export default async function CuentaPage() {
         <p className="text-sm text-gray-500">{me.name} · {me.email ?? `DNI ${me.dni}`}</p>
       </div>
       <CambiarPassword forzado={me.mustChangePassword} />
+      <Notificaciones />
     </main>
   );
 }

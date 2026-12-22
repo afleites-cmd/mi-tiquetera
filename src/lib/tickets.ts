@@ -3,6 +3,7 @@
 
 import { Permission, Prisma, TicketStatus } from "@/generated/prisma/client";
 import type { SessionUser } from "./auth";
+import { avisarCambioTicket } from "./notificaciones";
 import { validateTransition } from "./workflow";
 import { can } from "./permissions";
 
@@ -58,6 +59,7 @@ export async function moveTicket(
       comment: opts.comment,
     },
   });
+  avisarCambioTicket(ticket.id, target, user.id);
   return updated;
 }
 
