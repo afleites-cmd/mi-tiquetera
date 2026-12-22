@@ -8,6 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { notificarUsuarios, pushConfigurado } from "@/lib/push";
 
+// Siempre en tiempo de ejecución (lee las claves del entorno al momento, no al compilar).
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   return NextResponse.json({ configurado: pushConfigurado(), publicKey: process.env.VAPID_PUBLIC_KEY ?? null });
 }
