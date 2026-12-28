@@ -6,7 +6,8 @@ import type { CleaningMoveType } from "@/generated/prisma/enums";
 import { NuevoProductoInline } from "./NuevoProductoInline";
 import { AREAS, type Area } from "@/lib/areas";
 
-export interface ProductoStock { id: string; name: string; brand: string | null; presentation: string | null; photoUrl: string | null; inventory: number; inUse: number; terminadosMes: number }
+export interface ProductoStock { id: string; name: string; brand: string | null; presentation: string | null; photoUrl: string | null; inventory: number; inUse: number; terminadosMes: number; duraDias: number | null; consumoMensual: number; enUsoDesdeDias: number | null }
+const fmtDur = (d: number | null) => d === null ? null : d < 1 ? "menos de 1 día" : d < 2 ? "1 día" : d < 14 ? `${Math.round(d)} días` : d < 60 ? `${Math.round(d / 7)} sem.` : `${Math.round(d / 30)} meses`;
 export interface CategoriaStock { id: string; name: string; icon: string; products: ProductoStock[] }
 
 const ACCIONES: { type: CleaningMoveType; label: string; help: string; cls: string }[] = [
@@ -88,6 +89,13 @@ export function StockLimpieza({ area, categorias, locationId, todasCategorias, g
                       <div className="min-w-0 flex-1">
                         <div className="font-medium text-gray-900">{p.name}{p.brand && <span className="text-gray-500"> · {p.brand}</span>}</div>
                         {p.presentation && <div className="text-xs text-gray-500">{p.presentation}</div>}
+                        {(p.duraDias !== null || p.consumoMensual > 0 || p.enUsoDesdeDias !== null) && (
+                          <div className="mt-0.5 text-xs text-gray-500">
+                            {p.duraDias !== null && <span title="Promedio desde que se abre hasta que se termina">⏱ dura ~{fmtDur(p.duraDias)} en uso</span>}
+                            {p.consumoMensual > 0 && <span>{p.duraDias !== null && " · "}consumo ~{p.consumoMensual} / mes</span>}
+                            {p.enUsoDesdeDias !== null && p.inUse > 0 && <span> · abierto hace {p.enUsoDesdeDias} d{p.duraDias !== null && p.enUsoDesdeDias > p.duraDias * 1.5 ? " ⚠" : ""}</span>}
+                          </div>
+                        )}
                         <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                           <div className="rounded-lg bg-blue-50 py-1"><div className="text-lg font-bold leading-tight text-blue-900">{p.inventory}</div><div className="text-[10px] uppercase text-blue-700">Inventario</div></div>
                           <div className="rounded-lg bg-amber-50 py-1"><div className="text-lg font-bold leading-tight text-amber-900">{p.inUse}</div><div className="text-[10px] uppercase text-amber-700">En uso</div></div>

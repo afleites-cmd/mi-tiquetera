@@ -6,6 +6,7 @@ import { AREAS, type Area } from "@/lib/limpieza";
 import { NavLimpieza } from "@/components/limpieza/NavLimpieza";
 import { StockLimpieza, type CategoriaStock } from "@/components/limpieza/StockLimpieza";
 import { iconoCategoria } from "@/lib/limpieza-iconos";
+import { duracionPorProducto } from "@/lib/duracion";
 
 
 export async function PaginaStock({ area, searchParams }: { area: Area; searchParams: Promise<{ sede?: string; q?: string }> }) {
@@ -37,6 +38,7 @@ export async function PaginaStock({ area, searchParams }: { area: Area; searchPa
     }),
   ]);
   const terminados = new Map(terminadosMes.map((t) => [t.productId, t._sum.quantity ?? 0]));
+  const duracion = await duracionPorProducto({ area, locationId: sede.id });
 
   const data: CategoriaStock[] = categorias
     .map((c) => ({
@@ -46,6 +48,7 @@ export async function PaginaStock({ area, searchParams }: { area: Area; searchPa
       products: c.products.map((p) => ({
         id: p.id, name: p.name, brand: p.brand, presentation: p.presentation, photoUrl: p.photoUrl,
         inventory: p.stocks[0]?.inventory ?? 0, inUse: p.stocks[0]?.inUse ?? 0, terminadosMes: terminados.get(p.id) ?? 0,
+        duraDias: duracion.get(p.id)?.promedioDias ?? null, consumoMensual: duracion.get(p.id)?.consumoMensual ?? 0, enUsoDesdeDias: duracion.get(p.id)?.enUsoDesdeDias ?? null,
       })),
     }))
     .filter((c) => c.products.length > 0);

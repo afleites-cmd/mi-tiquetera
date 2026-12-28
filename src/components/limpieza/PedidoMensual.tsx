@@ -6,7 +6,7 @@ import type { CleaningOrderStatus } from "@/generated/prisma/enums";
 import { NuevoProductoInline } from "./NuevoProductoInline";
 import type { Area } from "@/lib/areas";
 
-interface Prod { id: string; name: string; presentation: string | null; brand: string | null; quantity: number; note: string; ultimo: number; inventory: number; inUse: number }
+interface Prod { id: string; name: string; presentation: string | null; brand: string | null; quantity: number; note: string; ultimo: number; inventory: number; inUse: number; sugerido: number | null }
 interface Cat { id: string; name: string; products: Prod[] }
 
 /** Planilla de pedido del mes: cantidades por producto, con el último pedido y el stock actual como referencia. */
@@ -63,6 +63,9 @@ export function PedidoMensual({ area, month, locationId, categorias, todasCatego
         {editable && ultimoMes && (
           <button type="button" onClick={() => setQty((s) => Object.fromEntries(Object.keys(s).map((id) => [id, categorias.flatMap((c) => c.products).find((p) => p.id === id)?.ultimo ?? 0])))} className="rounded-lg border px-3 py-2 hover:bg-gray-50">Copiar último pedido</button>
         )}
+        {editable && categorias.some((c) => c.products.some((p) => p.sugerido !== null)) && (
+          <button type="button" title="Consumo mensual estimado menos lo que hay en inventario" onClick={() => setQty((s) => Object.fromEntries(Object.keys(s).map((id) => { const p = categorias.flatMap((c) => c.products).find((p) => p.id === id); return [id, p?.sugerido ?? s[id] ?? 0]; })))} className="rounded-lg border px-3 py-2 hover:bg-gray-50">Usar sugerido por consumo</button>
+        )}
       </div>
 
       {editable && compras && (
@@ -84,17 +87,18 @@ export function PedidoMensual({ area, month, locationId, categorias, todasCatego
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-100 text-xs font-semibold uppercase text-gray-600">
-            <tr><th className="p-3">Producto</th><th className="p-3 text-right">Último pedido</th><th className="p-3 text-right">Stock (inv. / uso)</th><th className="p-3 text-right">Pedir</th></tr>
+            <tr><th className="p-3">Producto</th><th className="p-3 text-right">Último pedido</th><th className="p-3 text-right">Stock (inv. / uso)</th><th className="p-3 text-right" title="Consumo mensual estimado menos inventario">Sugerido</th><th className="p-3 text-right">Pedir</th></tr>
           </thead>
           <tbody>
             {visibles.map((c) => (
               <>
-                <tr key={c.id} className="bg-gray-50"><td colSpan={4} className="px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-gray-700">{c.name}</td></tr>
+                <tr key={c.id} className="bg-gray-50"><td colSpan={5} className="px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-gray-700">{c.name}</td></tr>
                 {c.products.map((p) => (
                   <tr key={p.id} className={`border-t border-gray-100 ${qty[p.id] > 0 ? "bg-blue-50/40" : ""}`}>
                     <td className="p-3"><div className="font-medium">{p.name}</div><div className="text-xs text-gray-500">{[p.brand, p.presentation].filter(Boolean).join(" · ")}</div></td>
                     <td className="p-3 text-right tabular-nums text-gray-500">{p.ultimo || "—"}</td>
                     <td className="p-3 text-right tabular-nums text-gray-500">{p.inventory} / {p.inUse}</td>
+                    <td className="p-3 text-right tabular-nums text-gray-500">{p.sugerido !== null ? (p.sugerido > 0 ? <span className="font-semibold text-blue-700">{p.sugerido}</span> : "0") : "—"}</td>
                     <td className="p-3 text-right">
                       {editable ? (
                         <div className="inline-flex items-center gap-1">

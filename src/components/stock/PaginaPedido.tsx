@@ -5,6 +5,7 @@ import { sedesVisibles, esCompras, mesActual, labelMes, ESTADOS_PEDIDO, pedidosP
 import { AREAS, type Area } from "@/lib/limpieza";
 import { NavLimpieza } from "@/components/limpieza/NavLimpieza";
 import { PedidoMensual } from "@/components/limpieza/PedidoMensual";
+import { duracionPorProducto, sugerido } from "@/lib/duracion";
 
 
 export async function PaginaPedido({ area, searchParams }: { area: Area; searchParams: Promise<{ sede?: string; m?: string }> }) {
@@ -26,6 +27,7 @@ export async function PaginaPedido({ area, searchParams }: { area: Area; searchP
   const actualMap = new Map(pedido?.items.map((i) => [i.productId, { quantity: i.quantity, note: i.note }]) ?? []);
   const stock = await prisma.cleaningStock.findMany({ where: { locationId: sede.id } });
   const stockMap = new Map(stock.map((s) => [s.productId, s]));
+  const duracion = await duracionPorProducto({ area, locationId: sede.id });
 
   const data = categorias
     .map((c) => ({
@@ -34,6 +36,7 @@ export async function PaginaPedido({ area, searchParams }: { area: Area; searchP
         id: p.id, name: p.name, presentation: p.presentation, brand: p.brand,
         quantity: actualMap.get(p.id)?.quantity ?? 0, note: actualMap.get(p.id)?.note ?? "",
         ultimo: ultimoMap.get(p.id) ?? 0, inventory: stockMap.get(p.id)?.inventory ?? 0, inUse: stockMap.get(p.id)?.inUse ?? 0,
+        sugerido: duracion.get(p.id) ? sugerido(duracion.get(p.id)!.consumoMensual, stockMap.get(p.id)?.inventory ?? 0) : null,
       })),
     }))
     .filter((c) => c.products.length > 0);
