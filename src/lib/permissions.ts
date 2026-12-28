@@ -50,6 +50,13 @@ export function homeFor(user: HasPermissions): string {
   return "/tickets";
 }
 
+/** Si el usuario tiene sede asignada y no ve todos los tickets, sus tickets quedan fijados a esa sede. */
+export function sedeFijaTickets(user: HasPermissions & { locationId?: string | null }): string | null {
+  if (!user.locationId) return null;
+  if (isAdmin(user) || can(user, "VER_TODOS_LOS_TICKETS")) return null;
+  return user.locationId;
+}
+
 export function canAny(user: HasPermissions, perms: Permission[]): boolean {
   return perms.some((p) => user.permissions.includes(p));
 }

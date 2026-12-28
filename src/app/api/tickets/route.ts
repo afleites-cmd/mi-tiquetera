@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Priority, Rubro, TicketType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { sedeFijaTickets } from "@/lib/permissions";
 import { avisarTicketNuevo } from "@/lib/notificaciones";
 import { getSessionUser } from "@/lib/auth";
 import { HttpError, assertCan } from "@/lib/tickets";
@@ -32,6 +33,8 @@ export async function POST(req: Request) {
 
   try {
     assertCan(user, "CREAR_TICKETS");
+    const sedeFija = sedeFijaTickets(user);
+    if (sedeFija && parsed.data.locationId !== sedeFija) throw new HttpError(403, "Sólo podés cargar tickets de tu sede");
     const ticket = await prisma.$transaction(async (tx) => {
       const { etapas, ...data } = parsed.data;
       const t = await tx.ticket.create({ data: { ...data, createdById: user.id } });

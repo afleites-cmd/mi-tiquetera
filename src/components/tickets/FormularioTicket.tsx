@@ -9,7 +9,7 @@ import { SemaforoSelector } from "./Semaforo";
 import { uploadFile } from "@/lib/upload-client";
 import { AdjuntoInput } from "@/components/ui/AdjuntoInput";
 
-export function FormularioTicket({ locations }: { locations: { id: string; name: string }[] }) {
+export function FormularioTicket({ locations, sedeFija = false }: { locations: { id: string; name: string }[]; sedeFija?: boolean }) {
   const router = useRouter();
   const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
   const [floor, setFloor] = useState("");
@@ -58,9 +58,13 @@ export function FormularioTicket({ locations }: { locations: { id: string; name:
       <div className="grid gap-4 md:grid-cols-3">
         <div>
           <label className={label} htmlFor="loc">Sede</label>
-          <select id="loc" value={locationId} onChange={(e) => setLocationId(e.target.value)} className={input} required>
-            {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
+          {sedeFija ? (
+            <div className={`${input} bg-gray-50 text-gray-800`} title="Tu usuario está asignado a esta sede">{locations[0]?.name}</div>
+          ) : (
+            <select id="loc" value={locationId} onChange={(e) => setLocationId(e.target.value)} className={input} required>
+              {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          )}
         </div>
         <div>
           <label className={label} htmlFor="floor">Piso</label>
