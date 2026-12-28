@@ -57,6 +57,21 @@ export function sedeFijaTickets(user: HasPermissions & { locationId?: string | n
   return user.locationId;
 }
 
+/** Filtro de tickets visibles: todos, los de su sede (si tiene sede asignada) o sólo los propios. */
+export function filtroTicketsVisibles(user: HasPermissions & { id: string; locationId?: string | null }): { createdById?: string; locationId?: string } {
+  if (isAdmin(user) || can(user, "VER_TODOS_LOS_TICKETS")) return {};
+  if (user.locationId) return { locationId: user.locationId };
+  return { createdById: user.id };
+}
+
+/** Si puede ver un ticket puntual (misma regla que el listado). */
+export function puedeVerTicket(user: HasPermissions & { id: string; locationId?: string | null }, t: { createdById: string; locationId: string }): boolean {
+  const f = filtroTicketsVisibles(user);
+  if (f.locationId) return t.locationId === f.locationId;
+  if (f.createdById) return t.createdById === f.createdById;
+  return true;
+}
+
 export function canAny(user: HasPermissions, perms: Permission[]): boolean {
   return perms.some((p) => user.permissions.includes(p));
 }

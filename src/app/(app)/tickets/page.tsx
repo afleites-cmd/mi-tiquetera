@@ -4,7 +4,7 @@ import type { Prisma, TicketStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { byPriorityThenAge, RUBROS } from "@/lib/workflow";
-import { can, homeFor } from "@/lib/permissions";
+import { can, filtroTicketsVisibles, homeFor } from "@/lib/permissions";
 import { SemaforoBadge } from "@/components/tickets/Semaforo";
 import { EstadoBadge } from "@/components/tickets/EstadoBadge";
 import { TipoBadge } from "@/components/tickets/TipoBadge";
@@ -34,7 +34,7 @@ export default async function TicketsPage({
 
   // Pestañas por etapa
   const VISTAS: { key: string; label: string; where: Prisma.TicketWhereInput }[] = [
-    { key: "mias", label: veTodos ? "Para mí" : "Mis tickets", where: veTodos && DEFAULT_FILTER[user.role] ? { status: { in: DEFAULT_FILTER[user.role]! } } : {} },
+    { key: "mias", label: veTodos ? "Para mí" : user.locationId ? "Mi sede" : "Mis tickets", where: veTodos && DEFAULT_FILTER[user.role] ? { status: { in: DEFAULT_FILTER[user.role]! } } : {} },
     { key: "presupuesto", label: "Presupuesto", where: { status: { in: ["EN_PRESUPUESTACION", "PENDIENTE_APROBACION", "RECHAZADO"] } } },
     { key: "obra", label: "En ejecución", where: { status: { in: ["AUTORIZADO", "PENDIENTE_PAGO"] }, completedAt: null } },
     { key: "realizado", label: "Realizado", where: { completedAt: { not: null } } },
@@ -49,7 +49,7 @@ export default async function TicketsPage({
   const tickets = (
     await prisma.ticket.findMany({
       where: {
-        ...(veTodos ? {} : { createdById: user.id }),
+        ...filtroTicketsVisibles(user),
         ...vista.where,
         ...(tipo ? { type: tipo } : {}),
       },

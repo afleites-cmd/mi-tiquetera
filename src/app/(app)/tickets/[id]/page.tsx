@@ -7,7 +7,7 @@ import { EtapasObra } from "@/components/tickets/EtapasObra";
 import { TipoBadge } from "@/components/tickets/TipoBadge";
 import { TiemposPorEtapa } from "@/components/tickets/TiemposPorEtapa";
 import { demoraTicket } from "@/lib/format";
-import { can, isAdmin } from "@/lib/permissions";
+import { can, isAdmin, puedeVerTicket } from "@/lib/permissions";
 import { BotonEliminar } from "@/components/ui/BotonEliminar";
 import { SemaforoBadge } from "@/components/tickets/Semaforo";
 import { EstadoBadge, ESTADO } from "@/components/tickets/EstadoBadge";
@@ -35,7 +35,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     },
   });
   if (!ticket) notFound();
-  if (!can(user, "VER_TODOS_LOS_TICKETS") && ticket.createdById !== user.id) notFound();
+  if (!puedeVerTicket(user, ticket)) notFound();
 
   const canLoadQuote =
     can(user, "CARGAR_PRESUPUESTOS") && ["NUEVO", "EN_PRESUPUESTACION", "RECHAZADO"].includes(ticket.status);
