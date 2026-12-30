@@ -116,6 +116,8 @@ model User {
   passwordHash String
   /// true tras alta o reseteo: obliga a cambiar la contraseña al ingresar.
   mustChangePassword Boolean @default(false) @map("mustChangePassword")
+  /// Pidió blanqueo de contraseña desde el login ("Olvidé mi contraseña"); se limpia al blanquear.
+  resetRequestedAt DateTime?
   role         Role     @default(SOLICITANTE)
   permissions  Permission[] @default([])
   active       Boolean  @default(true)

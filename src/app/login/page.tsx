@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
@@ -49,6 +50,9 @@ export default async function LoginPage({
         <button type="submit" className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
           Ingresar
         </button>
+        <p className="text-center text-sm">
+          <Link href="/olvide" className="text-blue-700 hover:underline">Olvidé mi contraseña</Link>
+        </p>
       </form>
     </main>
   );

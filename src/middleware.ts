@@ -8,7 +8,7 @@ const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
-  const isPublic = pathname === "/login" || pathname.startsWith("/api/auth");
+  const isPublic = pathname === "/login" || pathname === "/olvide" || pathname.startsWith("/api/auth");
   if (!req.auth && !isPublic) {
     const url = new URL("/login", req.nextUrl.origin);
     url.searchParams.set("callbackUrl", pathname);

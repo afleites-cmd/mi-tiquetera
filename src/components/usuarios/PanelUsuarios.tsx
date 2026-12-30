@@ -15,6 +15,7 @@ export interface UsuarioRow {
   permissions: Permission[];
   active: boolean;
   mustChangePassword: boolean;
+  resetRequestedAt: string | null;
 }
 
 const ROLES: { value: Role; label: string }[] = [
@@ -97,8 +98,25 @@ export function PanelUsuarios({ usuarios, meId, sedes }: { usuarios: UsuarioRow[
     catch (err) { setError((err as Error).message); } finally { setBusy(null); }
   }
 
+  const pedidos = usuarios.filter((u) => u.resetRequestedAt && u.active);
+  const hace = (iso: string) => { const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+
   return (
     <div className="space-y-6">
+      {pedidos.length > 0 && (
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-5">
+          <p className="font-semibold text-amber-900">🔑 {pedidos.length === 1 ? "Pedido de blanqueo de contraseña" : `${pedidos.length} pedidos de blanqueo de contraseña`}</p>
+          <p className="mt-1 text-sm text-amber-800">Desde "Olvidé mi contraseña" en el ingreso. Al blanquear, pasale la clave provisoria a la persona.</p>
+          <ul className="mt-3 space-y-2">
+            {pedidos.map((u) => (
+              <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-sm">
+                <span><span className="font-medium">{u.name}</span>{u.locationId && <span className="text-gray-500"> · {sedeNombre(u.locationId)}</span>}<span className="text-gray-400"> · {hace(u.resetRequestedAt!)}</span></span>
+                <button onClick={() => reset(u)} disabled={busy === u.id} className="rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50">Blanquear contraseña</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {provisoria && (
         <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-5">
           <p className="font-semibold text-emerald-900">Contraseña provisoria para {provisoria.name}</p>
@@ -196,6 +214,7 @@ export function PanelUsuarios({ usuarios, meId, sedes }: { usuarios: UsuarioRow[
                   <td className="p-3">
                     {u.active ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Activo</span>
                               : <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-600">Inactivo</span>}
+                    {u.resetRequestedAt && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700" title="Pidió blanqueo desde el login">Pidió clave</span>}
                     {u.mustChangePassword && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700" title="Tiene contraseña provisoria">Provisoria</span>}
                   </td>
                   <td className="p-3 text-right">

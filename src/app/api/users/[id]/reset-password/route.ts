@@ -15,7 +15,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const provisoria = generarProvisoria();
     const target = await prisma.user.update({
       where: { id },
-      data: { passwordHash: await hashPassword(provisoria), mustChangePassword: true },
+      data: { passwordHash: await hashPassword(provisoria), mustChangePassword: true, resetRequestedAt: null },
       select: { email: true, name: true },
     });
     return NextResponse.json({ ...target, provisoria });
